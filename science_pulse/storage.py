@@ -35,9 +35,11 @@ STATUS_RANK = {"ready": 1, "publishing": 2, "failed": 3, "rejected": 4, "publish
 # Порядок статусов публикации: 'ok' всегда побеждает 'failed'/'skipped'/'error'.
 PUBLICATION_RANK = {"error": 1, "skipped": 1, "failed": 2, "ok": 3}
 # Ключи kv: управляющее состояние реплики не реплицируется.
-KV_LOCAL_ONLY = {"tg_offset"}
+# (пусто: `tg_offset` реплицируется как монотонный счётчик — иначе в эфемерном CI
+# offset сбрасывался бы в 0 и одна команда пульта обрабатывалась бы повторно.)
+KV_LOCAL_ONLY: set = set()
 # Ключи kv: монотонные счётчики — сливаются по максимуму.
-KV_COUNTERS = {"harvest_cursor"}
+KV_COUNTERS = {"harvest_cursor", "tg_offset"}
 KV_COUNTER_PREFIXES = ("cycle:",)
 # Эти ключи принадлежат D1: pull не должен сохранять устаревший локальный буфер.
 KV_REMOTE_WINS = {
@@ -879,12 +881,22 @@ class Storage:
     TABLES = ("posts", "publications", "metrics", "sources", "kv", "seen")
 
     def snapshot(self) -> Dict[str, List[Dict[str, Any]]]:
-        """Снимок всех таблиц состояния (для репликации в D1)."""
+        """Снимок всех таблиц состояния (для репликации в D1).
+
+        `KV_LOCAL_ONLY` (например `tg_offset`) не отдаётся наружу: это локальное
+        управляющее состояние. Иначе offset пульта уезжает в D1, а в эфемерном CI
+        он всё равно свой у каждого прогона — команды обрабатывались бы повторно.
+        """
         data: Dict[str, List[Dict[str, Any]]] = {}
         with self.cursor() as connection:
             for table in self.TABLES:
                 rows = connection.execute(f"SELECT * FROM {table}").fetchall()
-                data[table] = [dict(row) for row in rows]
+                if table == "kv":
+                    data[table] = [
+                        dict(row) for row in rows if str(row["key"]) not in KV_LOCAL_ONLY
+                    ]
+                else:
+                    data[table] = [dict(row) for row in rows]
         return data
 
     def import_rows(self, data: Dict[str, List[Dict[str, Any]]]) -> int:

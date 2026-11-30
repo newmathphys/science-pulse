@@ -441,6 +441,11 @@ def cmd_admin(args: argparse.Namespace) -> int:
     from .admin import TelegramAdmin
 
     pipeline = _pipeline(args)
+    # CI эфемерен: без pull offset сбрасывался бы в 0 каждый прогон и одна и та
+    # же команда обрабатывалась бы повторно. Пуллим ДО создания TelegramAdmin —
+    # он читает `tg_offset` из storage в конструкторе.
+    if pipeline.d1_primary_enabled():
+        pipeline.pull_state()
     admin = TelegramAdmin(pipeline.config, pipeline)
     if not admin.available():
         print("Пульт недоступен: задайте TG_BOT_TOKEN и TG_ADMIN_CHAT_ID", file=sys.stderr)
@@ -448,6 +453,10 @@ def cmd_admin(args: argparse.Namespace) -> int:
     if getattr(args, "once", False):
         handled = admin.poll_once(timeout=0)
         _checkpoint(pipeline)
+        # Отдать возросший offset в D1: иначе следующий эфемерный прогон снова
+        # начнёт с него же и повторит уже обработанную команду.
+        if pipeline.d1_primary_enabled():
+            pipeline.push_state()
         print(f"Обработано обновлений: {handled}")
         return 0
     admin.run_forever()

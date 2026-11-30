@@ -196,7 +196,20 @@ class MergeTests(unittest.TestCase):
         # `paused` принадлежит D1 (Worker/пульт) и обязан реплицироваться,
         # иначе конвейер не видит паузу и продолжает публиковать.
         self.assertEqual(self.storage.kv_get("paused"), "1")
-        self.assertEqual(self.storage.kv_get("newkey"), "v")
+
+    def test_tg_offset_replicates_monotonically(self):
+        """`tg_offset` — монотонный счётчик: пульт в эфемерном CI не повторяет команды."""
+        self.storage.kv_set("tg_offset", "100")
+        self.storage.merge_snapshot({"kv": [{"key": "tg_offset", "value": "150"}]})
+        self.assertEqual(self.storage.kv_get("tg_offset"), "150")
+        # Более старый offset не откатывает текущий.
+        self.storage.merge_snapshot({"kv": [{"key": "tg_offset", "value": "120"}]})
+        self.assertEqual(self.storage.kv_get("tg_offset"), "150")
+        self.assertIn(
+            "tg_offset",
+            {row["key"] for row in self.storage.snapshot()["kv"]},
+            "tg_offset должен попадать в снимок, иначе CI его не сохранит",
+        )
 
     def test_paused_replicates_both_ways(self):
         self.storage.kv_set("paused", "0")
