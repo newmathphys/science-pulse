@@ -677,6 +677,60 @@ def truncate(text: str, limit: int, suffix: str = "…") -> str:
     return text[: limit - len(suffix)].rstrip() + suffix
 
 
+def truncate_balanced(text: str, limit: int, suffix: str = "…") -> str:
+    """Обрезка, не рвущая скобки `()[]{}`.
+
+    Для формул: если граница обрезки попадает внутрь скобок, сдвигаем её назад к
+    месту, где все скобки закрыты. Если безопасной границы почти нет (скобка
+    открылась в самом начале — длинная символьная производная), вместо слепого
+    обрыва **закрываем** незакрытые скобки и добавляем «…». Иначе подпись несла
+    бы незакрытую `(` и рубеж `brackets` браковал бы верный пост.
+    """
+    text = (text or "").strip()
+    if len(text) <= limit:
+        return text
+    if limit <= len(suffix):
+        limit = len(suffix)
+
+    def _opened(value: str) -> List[str]:
+        stack: List[str] = []
+        pairs = {")": "(", "]": "[", "}": "{"}
+        for char in value:
+            if char in "([{":
+                stack.append(char)
+            elif char in pairs and stack and stack[-1] == pairs[char]:
+                stack.pop()
+        return stack
+
+    budget = limit - len(suffix)
+    head = text[:budget]
+    opened = _opened(head)
+    if not opened:
+        return head.rstrip() + suffix
+    # Ближайшая назад «безопасная» граница (всё закрыто) — если она не съедает
+    # больше половины, режем по ней.
+    safe = ""
+    stack: List[str] = []
+    pairs = {")": "(", "]": "[", "}": "{"}
+    for index, char in enumerate(head):
+        if char in "([{":
+            stack.append(char)
+        elif char in pairs and stack and stack[-1] == pairs[char]:
+            stack.pop()
+        if not stack:
+            safe = head[: index + 1]
+    if len(safe) >= max(20, budget // 2):
+        return safe.rstrip() + suffix
+    # Иначе — закрываем открытые скобки (в обратном порядке) и обрезаем «…».
+    closing = {"(": ")", "[": "]", "{": "}"}
+    tail = "".join(closing[ch] for ch in reversed(opened))
+    room = max(0, budget - len(tail))
+    head2 = text[:room].rstrip()
+    opened2 = _opened(head2)
+    tail2 = "".join(closing[ch] for ch in reversed(opened2))
+    return head2 + tail2 + suffix
+
+
 def _brace_content(text: str, start: int) -> tuple[str | None, int]:
     if start >= len(text) or text[start] != "{":
         return None, start
@@ -840,7 +894,12 @@ def lead_sentence(text: str, max_len: int = 190) -> str:
 
 
 def smart_sentence_truncate(text: str, min_chars: int = 420, max_chars: int = 760) -> str:
-    """Обрезка строго по границе предложения, без обрыва слова."""
+    """Обрезка строго по границе предложения, без обрыва слова.
+
+    Если граница попадает внутрь скобок (обычно — длинная формула), сдвигаем её
+    назад к месту, где скобки сбалансированы: иначе рубеж `brackets` бракует
+    корректный пост из-за обрезки, а не из-за содержания.
+    """
     clean = clean_latex_for_telegram(text)
     if len(clean) <= max_chars:
         return clean
@@ -848,10 +907,7 @@ def smart_sentence_truncate(text: str, min_chars: int = 420, max_chars: int = 76
     cut = max(chunk.rfind(". "), chunk.rfind("! "), chunk.rfind("? "), chunk.rfind(".\n"))
     if cut >= min_chars // 2:
         return chunk[: cut + 1].strip()
-    cut = chunk.rfind(" ")
-    if cut > 0:
-        return chunk[:cut].rstrip(" ,;:") + "…"
-    return chunk[: max_chars - 1].rstrip() + "…"
+    return truncate_balanced(clean, max_chars)
 
 
 _CODE_MARKERS = (
@@ -934,7 +990,7 @@ def formula_to_unicode(formula: str, max_len: int = 160) -> str:
     # `*` → `·` только как знак умножения между операндами (не `^*` в регулярках)
     text = re.sub(r"(?<=[\w)\]])[*](?=[\w(\[])", "·", text)
     text = _readable_math(text)
-    return truncate(normalize_whitespace(text), max_len)
+    return truncate_balanced(normalize_whitespace(text), max_len)
 
 
 def escape_html(value: str) -> str:

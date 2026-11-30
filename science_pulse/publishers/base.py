@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import List, Optional
 
 from ..models import CardArtifact, Post, PublishResult
-from ..text import clean_latex_for_telegram, escape_html, formula_to_unicode, lead_sentence, smart_sentence_truncate, truncate
+from ..text import clean_latex_for_telegram, escape_html, formula_to_unicode, lead_sentence, smart_sentence_truncate, truncate, truncate_balanced
 
 # Ширина подписи поля в блоке «Field: Detail» (стиль mokujiro.com).
 SPEC_PAD = 15
@@ -130,7 +130,7 @@ def build_rich_telegram_caption(post: Post, limit: int = 1024, site_url: str = "
 
     footer_parts = []
     if formula:
-        footer_parts.append(f"{'Инвариант:':<{SPEC_PAD}} <code>{escape_html(truncate(formula, 140))}</code>")
+        footer_parts.append(f"{'Инвариант:':<{SPEC_PAD}} <code>{escape_html(truncate_balanced(formula, 140))}</code>")
     elif code:
         first_lines = "\n".join(code.splitlines()[:5])
         footer_parts.append(f"<b>Реализация.</b>\n<pre>{escape_html(truncate(first_lines, 240))}</pre>")

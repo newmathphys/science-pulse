@@ -279,7 +279,9 @@ sources:
     enabled: true
     weight: 1
   rosetta:
-    enabled: true
+    # Выключен: rosettacode.org отдаёт HTTP 403 из датацентров (GitHub Actions) —
+    # блок по IP, а не по User-Agent. Источник шумит ошибками и не даёт постов.
+    enabled: false
     weight: 7
   github_raw:
     # Включайте только для проверенных raw-URL: README-списки дают мусорные посты.

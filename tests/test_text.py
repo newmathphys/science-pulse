@@ -102,6 +102,18 @@ class TextTests(unittest.TestCase):
         # Настоящая неизвестная команда по-прежнему ловится (fail-closed).
         self.assertEqual(check_unmapped_latex(r"\foobar{x}"), ["foobar"])
 
+    def test_truncate_balanced_keeps_brackets(self):
+        """Обрезка формулы не оставляет незакрытых скобок (рубеж brackets)."""
+        from science_pulse.standards import brackets_balanced
+        from science_pulse.text import truncate_balanced
+
+        long_formula = "-(x⁶·(J₀(x)/2 - J₂(x)/2) - 18·x⁵·J₁(x) - 288·x⁴·(J₀(x)/2 - J₂(x)/2) + 120·x⁴·J₀(x) + 768·x³·J₁(x) + 9600·x²·(J₀(x)/2 - J₂(x)/2))"
+        out = truncate_balanced(long_formula, 60)
+        self.assertLessEqual(len(out), 60)
+        self.assertTrue(brackets_balanced(out)[0], out)
+        # Короткая строка не трогается.
+        self.assertEqual(truncate_balanced("a(b)c", 20), "a(b)c")
+
     def test_smart_truncate_keeps_sentence(self):
         text = "Первое предложение. Второе предложение с формулой $x^2$. Третье предложение."
         result = smart_sentence_truncate(text, 20, 40)
