@@ -626,6 +626,12 @@ def _numeric_proof_challenge(post: Post, seed: int) -> Optional[Dict[str, Any]]:
     example = str(proof.get("computed_example") or "").strip()
     if not example or not any(char.isdigit() for char in example):
         return None
+    # Честность: «Точный расчёт:» с единственной точкой в нуле (x(0) = 0) ничего
+    # не проверяет — это не задача, а фикция. Такие примеры отбрасываем.
+    body = example.split(":", 1)[-1] if ":" in example else example
+    points = [part for part in body.split(",") if "=" in part]
+    if len(points) <= 1 and "= 0" in example.replace(" ", ""):
+        return None
     if "nan" in example.lower() or "inf" in example.lower():
         # Регрессия: раньше ответ вида «x(0) = nan, x(1) = nan» помечался
         # проверенным. Неопределённость не может быть «проверяемой задачей».
@@ -665,6 +671,19 @@ def _compute_newton_calculus() -> Dict[str, str]:
         "question": f"f(x) = x³. Чему равна производная f′(x) в точке x = {point:.0f}?",
         "hint": "Правило степени: (xⁿ)′ = n·xⁿ⁻¹.",
         "answer": f"{3.0 * point ** 2:.0f} (f′(x) = 3x², x = 2)",
+    }
+
+
+def _compute_riemann() -> Dict[str, str]:
+    """Определённый интеграл Римана: точное значение через первообразную."""
+    from fractions import Fraction
+
+    # ∫₀¹ x² dx = x³/3 |₀¹ = 1/3 — считается точно, без округлений.
+    value = Fraction(1, 3)
+    return {
+        "question": r"Вычислите определённый интеграл $\int_0^1 x^2\,dx$.",
+        "hint": "Первообразная x² — это x³/3; подставьте пределы 0 и 1.",
+        "answer": f"{value.numerator}/{value.denominator} (= {float(value):.6g}) — x³/3 от 0 до 1",
     }
 
 
@@ -1015,6 +1034,7 @@ CANON_COMPUTABLE = {
     "archimedes": _compute_archimedes,
     "leibniz_boolean": _compute_leibniz_boolean,
     "newton_calculus": _compute_newton_calculus,
+    "riemann_integral": _compute_riemann,
     "lovelace": _compute_lovelace,
     "fourier_series": _compute_fourier,
     "noether_symmetry": _compute_noether,

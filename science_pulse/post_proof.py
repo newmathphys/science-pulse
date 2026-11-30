@@ -58,29 +58,50 @@ def _codata_line(post: Post) -> str:
     return "Эталон CODATA: " + "; ".join(parts) if parts else ""
 
 
+# Операторы/агрегаты: это НЕ функции y = f(x), поэтому значения «в точках» здесь
+# бессмысленны (для интеграла «x(0)=0» ничего не доказывает). Такие формулы должны
+# проверяться доменной задачей (`CANON_COMPUTABLE`), а не эвристикой точек.
+_NOT_A_FUNCTION = ("∫", "∬", "∮", "∑", "∏", "∇", "lim", "∞", "∂",
+                   "\\int", "\\iint", "\\iiint", "\\oint", "\\sum", "\\prod",
+                   "\\nabla", "\\lim", "\\infty", "\\partial", "→")
+
+
 def _formula_line(post: Post) -> str:
-    """Строка с точными значениями формулы в точках ``x = 0, 1, 2``."""
-    from .plotting import parse_expression
+    """Строка с точными значениями формулы в точках ``x = 0, 1, 2``.
+
+    Только для честных функций одной переменной (``y = f(x)``). Для формул с
+    операторами/агрегатами и для уравнений (несколько независимых переменных)
+    «значения в точках» ничего не проверяют — тогда строка пустая, и проверка
+    идёт через доменную задачу канона.
+    """
+    from .plotting import ExpressionError, parse_expression
 
     expression = (getattr(post, "formula_plain", "") or getattr(post, "formula_latex", "") or "").strip()
     if not expression:
+        return ""
+    if any(token in expression for token in _NOT_A_FUNCTION):
         return ""
     try:
         import sympy as sp
 
         parsed = parse_expression(expression)
-    except Exception:
+    except (ExpressionError, Exception):
+        return ""
+    # parse_expression может вернуть tuple (например, для «уравнений»): это не
+    # функция одной переменной — точек не считаем (не роняем паспорт).
+    if not hasattr(parsed, "free_symbols"):
         return ""
     names = sorted(str(symbol) for symbol in parsed.free_symbols)
-    primary = "x" if "x" in names else (names[0] if names else "")
-    if not primary:
+    # Инвариант честности: ровно ОДНА независимая переменная. Иначе подстановка
+    # произвольных значений даёт фикцию (напр. m·x″+k·x=0 → «x(0)=0»).
+    if len(names) != 1:
         return ""
-    substitutions = {sp.Symbol(name, real=True): 1.0 for name in names if name != primary}
+    primary = names[0]
     variable = sp.Symbol(primary, real=True)
     values: List[str] = []
     for point in (0, 1, 2):
         try:
-            value = float(parsed.subs(substitutions).subs(variable, point))
+            value = float(parsed.subs(variable, point))
         except Exception:
             continue
         if not math.isfinite(value):

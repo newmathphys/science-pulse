@@ -25,6 +25,25 @@ class PostProofTests(unittest.TestCase):
         self.assertIn("x(1) = 2", proof["computed_example"])
         self.assertIn("x(2) = 5", proof["computed_example"])
 
+    def test_operator_formula_not_treated_as_points(self):
+        """Интеграл/оператор — не y=f(x): «значения в точках» ничего не проверяют."""
+        proof = build_post_proof(make_post(
+            formula_plain="∫ f dx = lim(n→∞) ∑ f(xₖ)·Δx",
+            formula_latex=r"\int_a^b f(x)\,dx",
+            meta={"canon_id": "riemann_integral"},
+        ))
+        self.assertEqual(proof["computed_example"], "")
+
+    def test_multi_variable_formula_not_treated_as_points(self):
+        """Уравнение с несколькими независимыми переменными — не даёт фикцию."""
+        proof = build_post_proof(make_post(formula_plain="m*x'' + k*x = 0"))
+        self.assertEqual(proof["computed_example"], "")
+
+    def test_derivative_equation_no_fake_points(self):
+        """Производная в формуле (x″) — не y=f(x); раньше давало «x(0)=0»."""
+        proof = build_post_proof(make_post(formula_plain="x'' + x = 0"))
+        self.assertEqual(proof["computed_example"], "")
+
     def test_codata_values(self):
         post = make_post(formula_plain="x", meta={"constants_used": ["c", "hbar"]})
         proof = build_post_proof(post)
