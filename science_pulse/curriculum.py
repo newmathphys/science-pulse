@@ -104,6 +104,35 @@ def order_posts(posts: Iterable[Any]) -> List[Any]:
     return sorted(posts, key=sort_key)
 
 
+def prerequisites_resolved(prereqs: Iterable[Any], published_ids: Any) -> bool:
+    """Пререквизиты указывают на уже опубликованные посты.
+
+    Принимаем оба вида ключей, которые встречаются в meta:
+    * canon_id (`newton_calculus`) — узел фундамента;
+    * §-номер (`11.1`) — тема университетского силлабуса (её id —
+      ``make_id("curriculum", syllabus_id)``, а не ``post_id_for("11.1")``).
+    Неизвестный ключ ищем и как сырой post_id (прямая ссылка).
+    """
+    from .models import make_id
+    from .sources.foundation import FoundationSource
+    from .syllabus_tree import syllabus_topics
+
+    section_by_id: Dict[str, str] = {}
+    for topic in syllabus_topics():
+        section_by_id.setdefault(str(topic["section_num"]), str(topic["id"]))
+    for value in prereqs:
+        key = str(value).strip()
+        if not key:
+            continue
+        candidates = {FoundationSource.post_id_for(key), key}
+        syllabus_id = section_by_id.get(key)
+        if syllabus_id:
+            candidates.add(make_id("curriculum", syllabus_id))
+        if not (candidates & published_ids):
+            return False
+    return True
+
+
 def prereqs_open(post: Any, published_ids: Any) -> bool:
     """Закон причинности: узел открыт, только если ВСЕ родители уже опубликованы.
 
@@ -112,15 +141,7 @@ def prereqs_open(post: Any, published_ids: Any) -> bool:
     раньше своего фундамента — ни в утреннем слоте, ни в вечернем синтезе.
     """
     meta = getattr(post, "meta", {}) or {}
-    prereqs = [str(item) for item in (meta.get("prereq_ids") or []) if str(item).strip()]
-    if not prereqs:
-        return True
-    from .sources.foundation import FoundationSource
-
-    for canon_id in prereqs:
-        if FoundationSource.post_id_for(canon_id) not in published_ids:
-            return False
-    return True
+    return prerequisites_resolved(meta.get("prereq_ids") or [], published_ids)
 
 
 def open_posts(posts: Iterable[Any], published_ids: Any) -> List[Any]:
@@ -129,8 +150,16 @@ def open_posts(posts: Iterable[Any], published_ids: Any) -> List[Any]:
 
 
 def published_ids(storage: Any) -> set:
-    """Множество id опубликованных постов (для проверки причинности)."""
-    return {post.id for post in storage.list_posts(status="published", limit=5000)}
+    """id постов, чья публикация уже состоялась.
+
+    Включаем `publishing`: публикация УЖЕ идёт (результат будет записан), поэтому
+    держать потомков закрытыми из-за этого — значит навсегда заблокировать цепочку,
+    если запуск прервался на середине (реальный случай: `riemann_integral`).
+    """
+    done: set = set()
+    for status in ("published", "publishing"):
+        done.update(post.id for post in storage.list_posts(status=status, limit=5000))
+    return done
 
 
 def annotate(post: Any) -> Any:

@@ -463,7 +463,10 @@ class Pipeline:
             self._harvest_offline(domain)
             post = self.choose_next(domain) or self.choose_next()
         if not post:
-            return {"ok": False, "error": "нет готовых постов"}
+            return self._deferred(
+                "no_open_posts",
+                "нет доступных постов: очередь ждёт родителей или исчерпана",
+            )
 
         variant = None
         if ab_enabled(self.config):

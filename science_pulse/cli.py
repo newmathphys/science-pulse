@@ -610,12 +610,24 @@ def cmd_invariants(args: argparse.Namespace) -> int:
 
     pipeline = _pipeline(args)
     if getattr(args, "repair", False):
+        # Сначала откат зависших publishing в ready (иначе перевыпуск навсегда
+        # заблокирован как родитель), затем восстановление потерянных публикаций.
+        requeued = pipeline.storage.requeue_stuck_publishing()
+        if requeued:
+            print(f"Починено: возвращены в очередь зависшие publishing: {', '.join(requeued)}")
         restored = pipeline.storage.repair_missing_publications()
         if restored:
             print(f"Починено: восстановлены публикации у {len(restored)}: {', '.join(restored)}")
         cleared = pipeline.storage.clear_orphan_card_file_ids()
         if cleared:
             print(f"Починено: снят устаревший card_file_id у {len(cleared)}: {', '.join(cleared)}")
+        if (requeued or restored or cleared) and pipeline.d1_primary_enabled():
+            # Отвезти починку в D1. Монотонное слияние не понизит статус
+            # (publishing→ready), поэтому при зависшем publishing нужен прямой
+            # SQL в D1; для INV-2/INV-3 upsert достаточен.
+            pushed = pipeline.push_state()
+            print(f"Починка отправлена в D1: {pushed.get('ok')}"
+                  + (f" (aborted={pushed.get('aborted')})" if pushed.get("aborted") else ""))
     report = InvariantChecker(pipeline.storage).check()
     if args.json:
         print(json.dumps(report.as_dict(), ensure_ascii=False, indent=2))

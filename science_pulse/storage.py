@@ -468,6 +468,28 @@ class Storage:
                 (file_id, post_id),
             )
 
+    def requeue_stuck_publishing(self) -> List[str]:
+        """Вернуть в `ready` посты, которые «застряли» в `publishing`.
+
+        `publishing` — промежуточный статус на время отправки: его ставит
+        `mark_publishing`, а `mark_published`/`mark_failed` обязаны его закрыть.
+        Если запуск прервался (CI упал/отмена) между этими шагами, пост висит в
+        `publishing` навсегда и, как родитель, блокирует всю цепочку потомков.
+        Зависшими считаем только те, где публикации так и не появилось.
+        """
+        with self.cursor() as connection:
+            rows = connection.execute(
+                "SELECT id FROM posts WHERE status = 'publishing' AND NOT EXISTS "
+                "(SELECT 1 FROM publications pub WHERE pub.post_id = posts.id)"
+            ).fetchall()
+            ids = [row["id"] for row in rows]
+            for post_id in ids:
+                connection.execute(
+                    "UPDATE posts SET status = 'ready', published_at = NULL WHERE id = ?",
+                    (post_id,),
+                )
+        return ids
+
     def repair_missing_publications(self) -> List[str]:
         """Восстановить строки публикаций у `published`-постов без успешной.
 

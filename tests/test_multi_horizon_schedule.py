@@ -277,6 +277,33 @@ class CausalityTests(unittest.TestCase):
         result = curriculum.open_posts([allowed, blocked], curriculum.published_ids(self.storage))
         self.assertEqual([post.id for post in result], [allowed.id])
 
+    def test_syllabus_section_prereq_resolves(self):
+        """§-номер пререквизита (`11.1`) резолвится в id темы силлабуса, а не
+        в `post_id_for("11.1")` (раньше — никогда не совпадало)."""
+        from science_pulse.models import make_id
+        from science_pulse.syllabus_tree import syllabus_topics
+
+        topics = {t["section_num"]: t["id"] for t in syllabus_topics()}
+        section = "11.1"
+        child = make_post("child", "11.2")
+        child.meta["prereq_ids"] = [section]
+        self.assertFalse(curriculum.prereqs_open(child, set()))
+        self.assertTrue(curriculum.prereqs_open(child, {make_id("curriculum", topics[section])}))
+
+    def test_publishing_parent_unblocks_children(self):
+        """`publishing` — публикация уже идёт; потомок не должен навсегда застрять."""
+        parent = self._add_canon("riemann_integral", "4.2", [], status="publishing")
+        child = make_post("godel", "4.6")
+        child.meta["prereq_ids"] = ["riemann_integral"]
+        self.assertIn(parent.id, curriculum.published_ids(self.storage))
+        self.assertTrue(curriculum.prereqs_open(child, curriculum.published_ids(self.storage)))
+
+    def test_requeue_stuck_publishing(self):
+        stuck = self._add_canon("riemann_integral", "4.2", [], status="publishing")
+        requeued = self.storage.requeue_stuck_publishing()
+        self.assertEqual(requeued, [stuck.id])
+        self.assertEqual(self.storage.get_post(stuck.id).status, "ready")
+
 
 if __name__ == "__main__":
     unittest.main()
