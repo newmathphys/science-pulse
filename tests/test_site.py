@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -74,10 +75,14 @@ class SiteTests(unittest.TestCase):
     def test_90days_grid(self):
         dist = self.builder.build()
         page = (dist / "90days.html").read_text(encoding="utf-8")
-        self.assertEqual(page.count("НЕДЕЛЯ"), 13)
         self.assertIn("90 дней", page)
         self.assertIn("post/", page)
         self.assertIn("branch_math", page)
+        # Недели сгруппированы по ступеням канона, а не механически по счёту:
+        # каждая неделя подписана «Ступень N · Название», все узлы на месте.
+        self.assertIn("Ступень 1 ·", page)
+        self.assertGreaterEqual(page.count("НЕДЕЛЯ"), 6)
+        self.assertEqual(len(re.findall(r'<span class="mono">[✓○] § \d+\.\d+', page)), 62)
 
     def test_english_edition_pages(self):
         from science_pulse.models import Post

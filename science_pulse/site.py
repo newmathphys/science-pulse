@@ -2392,39 +2392,55 @@ renderPlatforms();
         (dist / "archive.html").write_text(self._page("Архив", content), encoding="utf-8")
 
     def _write_90days(self, posts: List[Post], dist: Path) -> None:
-        """13-недельная сетка: 62 узла канона от фундамента к прикладным мостам."""
-        from .sources.foundation import CANON, section_of, step_of
+        """Недельный маршрут: узлы канона, сгруппированные по ступеням.
+
+        Неделя — это естественная ступень канона (`step_of`), а не механическая
+        нарезка по счёту: ученик видит «Ступень 3 · Алгебра» с её узлами, а не
+        случайный кусок списка. Крупные ступени, если их больше `per_week`,
+        разбиваются на под-недели, чтобы список оставался обозримым.
+        """
+        from collections import OrderedDict
+
+        from .sources.foundation import CANON, STEP_TITLES, section_of, step_of
 
         def _section_key(value: str) -> tuple:
             return tuple(int(part) for part in str(value).split(".") if part.isdigit())
 
-        ordered = sorted(CANON, key=lambda node: (step_of(node["id"]), _section_key(section_of(node["id"]))))
         by_canon = {
             str((p.meta or {}).get("canon_id") or (p.meta or {}).get("foundation_id") or ""): p
             for p in posts
         }
-        weeks = 13
-        size = max(1, (len(ordered) + weeks - 1) // weeks)
+        grouped: "OrderedDict[int, List[Dict[str, Any]]]" = OrderedDict()
+        for node in sorted(CANON, key=lambda n: (step_of(n["id"]), _section_key(section_of(n["id"])))):
+            grouped.setdefault(step_of(node["id"]), []).append(node)
+
+        per_week = 5
         blocks: List[str] = []
-        for week in range(weeks):
-            chunk = ordered[week * size:(week + 1) * size]
-            if not chunk:
-                break
-            rows = []
-            for node in chunk:
-                post = by_canon.get(node["id"])
-                status = "✓" if post and post.status == "published" else "○"
-                link = f'<a href="post/{_e(post.id)}.html">{_e(node["title"])}</a>' if post else _e(node["title"])
-                rows.append(f'<li><span class="mono">{status} § {_e(section_of(node["id"]))}</span> {link}</li>')
-            blocks.append(
-                f'<section class="step"><div class="step-head"><span class="roman">НЕДЕЛЯ {week + 1}</span>'
-                f'<h2>Маршрут недели</h2></div>'
-                f'<ul>{"".join(rows)}</ul></section>'
-            )
+        week_no = 0
+        for step, nodes in grouped.items():
+            title = STEP_TITLES.get(step, "Дополнительно")
+            chunks = [nodes[i:i + per_week] for i in range(0, len(nodes), per_week)]
+            for part, chunk in enumerate(chunks, start=1):
+                week_no += 1
+                rows = []
+                for node in chunk:
+                    post = by_canon.get(node["id"])
+                    status = "✓" if post and post.status == "published" else "○"
+                    link = (
+                        f'<a href="post/{_e(post.id)}.html">{_e(node["title"])}</a>'
+                        if post else _e(node["title"])
+                    )
+                    rows.append(f'<li><span class="mono">{status} § {_e(section_of(node["id"]))}</span> {link}</li>')
+                suffix = f" · часть {part}" if len(chunks) > 1 else ""
+                blocks.append(
+                    f'<section class="step"><div class="step-head"><span class="roman">НЕДЕЛЯ {week_no}</span>'
+                    f'<h2>Ступень {step} · {_e(title)}{_e(suffix)}</h2></div>'
+                    f'<ul>{"".join(rows)}</ul></section>'
+                )
         content = (
             '<article><div class="badge">90 ДНЕЙ</div>'
             "<h1>90 дней: от аксиомы к спутнику</h1>"
-            f'<p class="lead">13 недель · {len(ordered)} узла канона · маршрут от фундамента '
+            f'<p class="lead">{week_no} недель · {len(CANON)} узлов канона по ступеням: от фундамента '
             "к Тьюрингу, Калману, A* и InSAR. Отмечайте прогресс в «Моей ветке».</p>"
             + "".join(blocks)
             + '<p><a href="index.html">← к дереву фундамента</a> · <a href="radio.html">радио</a> · '
