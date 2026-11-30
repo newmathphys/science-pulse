@@ -152,6 +152,31 @@ MATH_GREEK = {
     r"\varepsilon": "ε",
     r"\Longleftrightarrow": "⇔",
     r"\Psi": "Ψ",
+    # Строчные и недостающие греческие буквы (валидный LaTeX — не брак).
+    r"\psi": "ψ",
+    r"\xi": "ξ",
+    r"\chi": "χ",
+    r"\zeta": "ζ",
+    r"\iota": "ι",
+    r"\upsilon": "υ",
+    r"\omicron": "ο",
+    # Угловые/нормальные скобки Дирака и матричные ограничители.
+    r"\langle": "⟨",
+    r"\rangle": "⟩",
+    r"\lvert": "|",
+    r"\rvert": "|",
+    r"\lVert": "‖",
+    r"\rVert": "‖",
+    r"\vert": "|",
+    r"\Vert": "‖",
+    r"\lfloor": "⌊",
+    r"\rfloor": "⌋",
+    r"\lceil": "⌈",
+    r"\rceil": "⌉",
+    r"\setminus": "∖",
+    r"\wedge": "∧",
+    r"\vee": "∨",
+    r"\neg": "¬",
     r"\kappa": "κ",
     r"\lim": "lim",
     r"\min": "min",
@@ -669,7 +694,10 @@ def _brace_content(text: str, start: int) -> tuple[str | None, int]:
 def _latex_to_plain(text: str) -> str:
     result: List[str] = []
     index = 0
-    wrappers = ("\\textrm", "\\text", "\\mathrm", "\\mathbf", "\\mathit",
+    wrappers = ("\\textrm", "\\text", "\\mathrm", "\\mathbf", "\\mathit", "\\textbf", "\\textit", "\\texttt",
+                "\\rm", "\\textnormal", "\\textstyle", "\\scriptstyle",
+                "\\overline", "\\underline", "\\widehat", "\\widetilde",
+                "\\overrightarrow",
                 "\\hat", "\\dot", "\\ddot", "\\bar", "\\vec")
     while index < len(text):
         if text.startswith("\\frac", index):
@@ -717,6 +745,18 @@ def _latex_to_plain(text: str) -> str:
     plain = re.sub(r"\\mathbb\{C\}", "ℂ", plain)
     plain = re.sub(r"\\mathcal\{O\}", "O", plain)
     plain = re.sub(r"\\mathbb\{E\}", "𝔼", plain)
+    # Матричные окружения и `\hline`: выживают как чистые скобки/разделители,
+    # иначе `\begin{pmatrix}` превращался бы в мусор после вычистки команд.
+    matrix_pairs = {
+        "pmatrix": ("(", ")"), "bmatrix": ("[", "]"), "Bmatrix": ("{", "}"),
+        "vmatrix": ("|", "|"), "Vmatrix": ("‖", "‖"), "matrix": ("", ""),
+    }
+    for env, (opening, closing) in matrix_pairs.items():
+        plain = re.sub(r"\\begin\{" + env + r"\}", " " + opening + " ", plain)
+        plain = re.sub(r"\\end\{" + env + r"\}", " " + closing + " ", plain)
+    plain = re.sub(r"\\(begin|end)\{cases\}", " ", plain)
+    plain = re.sub(r"\\(begin|end)\{[A-Za-z]+\}", " ", plain)
+    plain = plain.replace("\\hline", "\n")
     plain = plain.replace("\\{", "⟦").replace("\\}", "⟧")
     plain = plain.replace("\\left", "").replace("\\right", "")
     for spacing in ("\\,", "\\;", "\\:", "\\quad", "\\qquad", "\\ "):
@@ -744,7 +784,10 @@ def clean_latex_for_telegram(text: str) -> str:
 
 def unmapped_latex_commands(text: str) -> List[str]:
     """Возвращает LaTeX-команды, которых нет в словаре Unicode."""
-    commands = set(re.findall(r"\\([A-Za-z]+)", str(text or "")))
+    # `\\` — экранированный бэкслеш (перенос строки в матрицах): убираем до
+    # поиска, иначе он даёт мнимую команду `\c`. Одиночные бэкслеши остаются.
+    scrubbed = str(text or "").replace("\\\\", " ")
+    commands = set(re.findall(r"(?<!\\)\\([A-Za-z]+)", scrubbed))
     known = {key.lstrip("\\") for key in MATH_GREEK}
     allowed = known | {"frac", "sqrt", "text", "textrm", "mathrm", "mathbf", "mathit",
                        "left", "right", "quad", "qquad", "binom", "pmod", "mathbb",
@@ -755,7 +798,15 @@ def unmapped_latex_commands(text: str) -> List[str]:
                        "xrightarrow", "xleftarrow", "xRightarrow", "operatorname",
                        "overset", "underset", "stackrel", "boxed", "phantom",
                        "substack", "boldsymbol", "prime", "colon", "ldots",
-                       "cdots", "dots", "hspace", "vspace", "displaystyle"}
+                       "cdots", "dots", "hspace", "vspace", "displaystyle",
+                       # структурные обёртки/окружения: текст, шрифт, линии над/под,
+                       # матрицы. Валидный LaTeX (ложно не бракуем).
+                       "rm", "textnormal", "textstyle", "scriptstyle",
+                       "textbf", "textit", "texttt", "textsf", "textsl", "textup",
+                       "overline", "underline", "widehat", "widetilde", "overrightarrow",
+                       "begin", "end", "pmatrix", "bmatrix", "vmatrix", "Vmatrix",
+                       "matrix", "cases", "aligned", "array", "small", "large", "normalsize",
+                       "color", "textcolor", "tag", "notag", "nonumber"}
     return sorted(command for command in commands if command not in allowed)
 
 

@@ -87,6 +87,21 @@ class TextTests(unittest.TestCase):
         self.assertIn("⊤", clean_latex_for_telegram(r"\top"))
         self.assertEqual(clean_latex_for_telegram(r"\mathsf{AB}"), "AB")
 
+    def test_structural_latex_not_flagged(self):
+        """Структурный/греческий LaTeX не должен ложно уходить в карантин."""
+        for formula in (
+            r"\rm{x}", r"\langle \psi | \rangle", r"\lvert x \rvert",
+            r"\lVert v \rVert", r"\overline{x}", r"\textbf{x}", r"\underline{x}",
+            r"\begin{pmatrix} a & b \\ c & d \end{pmatrix}", r"\hat{x}",
+        ):
+            self.assertEqual(check_unmapped_latex(formula), [], formula)
+        self.assertIn("⟨", clean_latex_for_telegram(r"\langle \psi | \rangle"))
+        self.assertIn("ψ", clean_latex_for_telegram(r"\psi"))
+        # Матрица сохраняет скобки, а `\\` не даёт мнимой команды `\c`.
+        self.assertIn("(", clean_latex_for_telegram(r"\begin{pmatrix}a\\b\end{pmatrix}"))
+        # Настоящая неизвестная команда по-прежнему ловится (fail-closed).
+        self.assertEqual(check_unmapped_latex(r"\foobar{x}"), ["foobar"])
+
     def test_smart_truncate_keeps_sentence(self):
         text = "Первое предложение. Второе предложение с формулой $x^2$. Третье предложение."
         result = smart_sentence_truncate(text, 20, 40)
