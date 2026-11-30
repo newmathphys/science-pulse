@@ -387,14 +387,29 @@ def translate_text(text: str, target: str = "ru", source: str = "en") -> str:
 
     Если все недоступны — возвращается исходный текст (публикация не блокируется).
     """
-    if not text or _looks_russian(text):
+    if not text:
         return text
+    # Направление по умолчанию — В русский (перевод внешних источников). В ru
+    # уже русский текст не трогаем. Но ru→en — законный режим английского издания.
+    if target == "ru" and _looks_russian(text):
+        return text
+    if target != "ru" and source == "ru" and not _looks_russian(text):
+        return text  # уже не русский — переводить нечего
+
+    def _good(result: str) -> bool:
+        if not result or result == text:
+            return False
+        if target == "ru":
+            return _looks_russian(result)
+        if source == "ru":
+            return not _looks_russian(result)  # перевод на другой язык — без кириллицы
+        return True
 
     # 1) gtx (основной канал, без зависимостей)
     try:
         gtx = _CallableTranslator(lambda chunk: translate_via_gtx(chunk, source, target))
         result = _translate_chunks(gtx, text, 4000)
-        if result and result != text and (target != "ru" or _looks_russian(result)):
+        if _good(result):
             return result
     except Exception:
         pass
@@ -403,7 +418,7 @@ def translate_text(text: str, target: str = "ru", source: str = "en") -> str:
     try:
         mymem = _CallableTranslator(lambda chunk: translate_via_mymemory(chunk, source, target))
         result = _translate_chunks(mymem, text, 450)
-        if result and (target != "ru" or _looks_russian(result)):
+        if _good(result):
             return result
     except Exception:
         pass
@@ -417,7 +432,7 @@ def translate_text(text: str, target: str = "ru", source: str = "en") -> str:
     try:
         translator = GoogleTranslator(source=source, target=target)
         result = _translate_chunks(translator, text, 4200)
-        if result and result != text and (target != "ru" or _looks_russian(result)):
+        if _good(result):
             return result
     except Exception:
         pass
@@ -428,7 +443,7 @@ def translate_text(text: str, target: str = "ru", source: str = "en") -> str:
         target_code = "ru-RU" if target == "ru" else target
         translator = MyMemoryTranslator(source=source_code, target=target_code)
         result = _translate_chunks(translator, text, 450)
-        if result and (target != "ru" or _looks_russian(result)):
+        if _good(result):
             return result
     except Exception:
         pass
@@ -483,8 +498,10 @@ def translation_seam_score(text: str) -> tuple[int, list[str]]:
 
 
 def translate_preserving_latex(text: str, target: str = "ru") -> str:
+    """Перевод с сохранением формул/кода. `target="en"` — для английского издания."""
+    source = "ru" if target == "en" else "en"
     masked, saved = mask_protected(text)
-    translated = translate_text(masked, target=target)
+    translated = translate_text(masked, target=target, source=source)
     return apply_glossary(unmask_protected(translated, saved))
 
 

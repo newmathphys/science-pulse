@@ -779,6 +779,79 @@ def cmd_retranslate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_translate_en(args: argparse.Namespace) -> int:
+    """Английское тело лекций для canonical-узлов (ru→en, без LLM-модели).
+
+    Пишет `meta.body_en`/`hook_en` и provenance (`translation: {engine, source_hash}`),
+    чтобы сайт показал полный английский текст с честной пометкой «machine
+    translation» и ссылкой на русский оригинал. Идемпотентно: если хэш русского
+    тела не менялся — пост пропускается (не жжём квоту gtx).
+    """
+    import hashlib
+
+    from .text import translate_preserving_latex
+
+    pipeline = _pipeline(args)
+    if pipeline.d1_primary_enabled():
+        pipeline.pull_state()
+    posts = [
+        p for p in pipeline.storage.list_posts(limit=3000)
+        if (p.meta or {}).get("canon_id") or (p.meta or {}).get("foundation_id")
+    ]
+    if args.post_id:
+        wanted = set(args.post_id)
+        posts = [p for p in posts if p.id in wanted]
+    else:
+        posts = sorted(posts, key=lambda p: str((p.meta or {}).get("section_num") or "99"))
+        limit = len(posts) if args.limit <= 0 else min(args.limit, len(posts))
+        posts = posts[:limit]
+
+    changed = skipped = failed = 0
+    for post in posts:
+        body = post.body or ""
+        hook = post.hook or ""
+        stamp = hashlib.sha256(body.encode("utf-8")).hexdigest()
+        meta = post.meta or {}
+        if meta.get("body_en") and (meta.get("translation") or {}).get("source_hash") == stamp:
+            skipped += 1
+            continue
+        if args.dry_run:
+            print(f"  [dry] {post.id}: § {(meta.get('section_num') or '?')} → {len(body)} симв.")
+            changed += 1
+            continue
+        body_en = translate_preserving_latex(body, target="en")
+        if not body_en or body_en == body:
+            failed += 1
+            print(f"  !! {post.id}: перевод не удался (провайдеры недоступны)")
+            continue
+        hook_en = translate_preserving_latex(hook, target="en") if hook else ""
+        try:
+            pipeline.storage.set_post_meta(post.id, "body_en", body_en)
+            if hook_en:
+                pipeline.storage.set_post_meta(post.id, "hook_en", hook_en)
+            pipeline.storage.set_post_meta(post.id, "translation", {
+                "engine": "gtx/mymemory",
+                "source_hash": stamp,
+                "source_lang": "ru",
+                "target_lang": "en",
+                "kind": "machine",
+            })
+        except Exception as exc:
+            failed += 1
+            print(f"  !! {post.id}: запись не удалась: {exc}")
+            continue
+        changed += 1
+        print(f"  ok {post.id}: § {(meta.get('section_num') or '?')} → {len(body_en)} симв.")
+
+    if changed and not args.dry_run and pipeline.d1_primary_enabled():
+        pushed = pipeline.push_state()
+        print(f"Отправлено в D1: {pushed.get('ok')}")
+    _checkpoint(pipeline)
+    mode = " (dry-run)" if args.dry_run else ""
+    print(f"EN-тела переведено: {changed}, пропущено (актуально): {skipped}, сбоев: {failed}{mode}")
+    return 0 if failed == 0 else 1
+
+
 def cmd_canon_sync(args: argparse.Namespace) -> int:
     """Синхронизировать CANON в неопубликованные posts + аудит причинности."""
     from .canon_sync import sync_canon
@@ -1862,6 +1935,14 @@ def build_parser() -> argparse.ArgumentParser:
     retranslate.add_argument("--dry-run", action="store_true")
     retranslate.add_argument("--clean-latex", action="store_true", help="заменить LaTeX в body на Unicode")
     retranslate.set_defaults(func=cmd_retranslate)
+
+    translate_en = subparsers.add_parser(
+        "translate-en", help="английские тела канон-постов (ru→en, без LLM)"
+    )
+    translate_en.add_argument("--limit", type=int, default=10, help="сколько постов (0 = все)")
+    translate_en.add_argument("--post-id", nargs="+", help="конкретные посты")
+    translate_en.add_argument("--dry-run", action="store_true")
+    translate_en.set_defaults(func=cmd_translate_en)
 
     drop = subparsers.add_parser("drop", help="удалить посты из очереди (--id … или --english)")
     drop.add_argument("--id", action="append", help="id поста (можно несколько)")

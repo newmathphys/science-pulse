@@ -1999,13 +1999,36 @@ class SiteBuilder:
             formula = post.formula_latex or post.formula_plain
             formula_html = f'<div class="formula">\\[ {_e(formula)} \\]</div>' if formula else ""
             code_html = f"<h2>Code</h2><pre><code>{_e(post.code)}</code></pre>" if post.code else ""
+            meta = post.meta or {}
+            body_en = str(meta.get("body_en") or "").strip()
+            hook_en = str(meta.get("hook_en") or "").strip()
+            proven = (meta.get("translation") or {}).get("kind") == "machine"
+            if body_en:
+                # Полная английская лекция (машинный перевод, provenance указан честно).
+                hook_html = f'<p class="lead">{_e(hook_en)}</p>' if hook_en else ""
+                note = (
+                    '<p class="meta">Machine translation of the Russian original — '
+                    '<a href="../../post/' + _e(post.id) + '.html">read the source in Russian</a>.</p>'
+                    if proven else ""
+                )
+                english_render = (
+                    f'<h2>Lecture</h2>'
+                    + "".join(f"<p>{_e(par)}</p>" for par in body_en.split("\n\n") if par.strip())
+                    + note
+                    + f'<p><a href="../../post/{_e(post.id)}.html">Russian original →</a></p>'
+                )
+            else:
+                hook_html = f'<p class="lead">{_e(summary_en(post))}</p>'
+                english_render = (
+                    f'<p><a href="../../post/{_e(post.id)}.html">Read the full lecture in Russian →</a></p>'
+                )
             content = (
                 f'<article><a href="../index.html">← canon</a>'
-                f'<p class="meta">§ {_e(str((post.meta or {}).get("section_num") or "—"))} · {_e(domain_en(post))}</p>'
+                f'<p class="meta">§ {_e(str(meta.get("section_num") or "—"))} · {_e(domain_en(post))}</p>'
                 f'<h1>{_e(title_en(post))}</h1>'
-                f'<p class="lead">{_e(summary_en(post))}</p>'
+                f'{hook_html}'
                 f'{formula_html}{code_html}'
-                f'<p><a href="../../post/{_e(post.id)}.html">Read the full lecture in Russian →</a></p>'
+                f'{english_render}'
                 '</article>'
             )
             (en_posts / f"{post.id}.html").write_text(self._en_page(title_en(post), content, depth=2), encoding="utf-8")

@@ -108,6 +108,27 @@ class SiteTests(unittest.TestCase):
         ru_index = (dist / "index.html").read_text(encoding="utf-8")
         self.assertIn("en/index.html", ru_index)
 
+    def test_english_lecture_body_rendered(self):
+        """Если есть body_en, EN-страница показывает полную лекцию с provenance."""
+        from science_pulse.models import Post
+
+        post = Post(
+            id="en_riemann", domain="math", title="Риман: интеграл",
+            hook="Зачем?", body="Определённый интеграл и предел сумм. " * 10,
+            formula_plain="\\int_a^b f(x)\\,dx",
+            meta={"canon_id": "riemann_integral", "foundation_id": "riemann_integral",
+                  "section_num": "5.1", "step": 5},
+        )
+        self.storage.add_post(post)
+        self.storage.mark_published(post.id)
+        self.storage.set_post_meta(post.id, "body_en", "The definite integral and the limit of sums.")
+        self.storage.set_post_meta(post.id, "translation", {"kind": "machine", "source_lang": "ru"})
+        dist = self.builder.build()
+        page = (dist / "en" / "post" / f"{post.id}.html").read_text(encoding="utf-8")
+        self.assertIn("The definite integral and the limit of sums.", page)
+        self.assertIn("Machine translation", page)
+        self.assertNotIn("Read the full lecture in Russian", page)
+
     def test_anatomy_block_has_formula_legend(self):
         post = self.storage.list_posts(status="published")[0]
         self.storage.set_post_meta(post.id, "formula_vars", "n — размер входа, T — число операций")
