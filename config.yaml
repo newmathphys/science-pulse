@@ -36,7 +36,7 @@ slot_rubrics:
   cs: engineering
   physics: satellite
   satellite_lab: trend
-max_queue: 80
+max_queue: 90
 # Если готовых постов меньше этого порога — пайплайн сам дозаказывает harvest.
 low_water: 9
 harvest_per_source: 2
