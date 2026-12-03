@@ -75,6 +75,16 @@ UTM:
 
 Статусы: `new → contacted → agreed → posted → measured`.
 
+Переход выполняется командой с проверкой шага (неверный прыжок отклоняется):
+
+```bash
+./sp growth target-status --target-id 3 --status contacted
+./sp growth target-status --target-id 3 --status agreed --notes "договорились о кросс-посте"
+```
+
+Из `new` можно только в `contacted`; сброс в `new` разрешён из любого статуса.
+Каждая смена статуса пишется событием в журнал реестра (`growth.db`).
+
 ## 6. Команды
 
 ```bash

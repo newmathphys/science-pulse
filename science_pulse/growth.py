@@ -13,7 +13,7 @@ import re
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from .models import Post
@@ -189,6 +189,17 @@ class AudienceTarget:
 class AudienceRegistry:
     """Реестр каналов/партнёров для сбора аудитории (SQLite)."""
 
+    # Жизненный цикл канала: new → contacted → agreed → posted → measured.
+    STATUSES = ("new", "contacted", "agreed", "posted", "measured")
+    # Допустимые шаги (плюс любой статус → new = сброс).
+    TRANSITIONS = {
+        "new": {"contacted"},
+        "contacted": {"agreed", "new"},
+        "agreed": {"posted", "contacted"},
+        "posted": {"measured", "agreed"},
+        "measured": {"posted", "new"},
+    }
+
     SCHEMA = """
     CREATE TABLE IF NOT EXISTS targets (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -271,6 +282,39 @@ class AudienceRegistry:
                 (status, notes, int(target_id)),
             )
             return cursor.rowcount > 0
+
+    def get(self, target_id: int) -> Optional[AudienceTarget]:
+        with sqlite3.connect(self.path) as connection:
+            connection.row_factory = sqlite3.Row
+            row = connection.execute(
+                "SELECT * FROM targets WHERE id = ?", (int(target_id),)
+            ).fetchone()
+        return AudienceTarget(**dict(row)) if row else None
+
+    def advance(self, target_id: int, status: str, notes: Optional[str] = None) -> Tuple[bool, str]:
+        """Перевести канал по жизненному циклу с проверкой допустимого перехода.
+
+        `set_status` писал статус без валидации (мёртвый метод: не было ни
+        CLI-действия, ни проверки). Теперь неверный шаг (`new → measured`)
+        отклоняется, а смена статуса пишется событием в журнал реестра.
+        """
+        wanted = str(status or "").strip().lower()
+        if wanted not in self.STATUSES:
+            return False, f"Неизвестный статус '{status}'. Доступны: {', '.join(self.STATUSES)}"
+        target = self.get(target_id)
+        if target is None:
+            return False, f"Канал #{target_id} не найден."
+        allowed = self.TRANSITIONS.get(target.status, set())
+        if wanted == target.status:
+            return False, f"Канал #{target_id} уже в статусе '{wanted}'."
+        if wanted not in allowed:
+            return False, (
+                f"Недопустимый переход {target.status} → {wanted}. "
+                f"Из '{target.status}' можно: {', '.join(sorted(allowed)) or '—'}"
+            )
+        self.set_status(target_id, wanted, target.notes if notes is None else notes)
+        self.event(target_id, f"status:{wanted}")
+        return True, f"Канал #{target_id} «{target.name}»: {target.status} → {wanted}"
 
     def event(self, target_id: int, kind: str, value: float = 0) -> int:
         with sqlite3.connect(self.path) as connection:

@@ -45,6 +45,27 @@ class AudienceTests(unittest.TestCase):
         self.env.stop()
         self.temp.cleanup()
 
+    def test_target_status_lifecycle(self):
+        """Канал проходит new → contacted → agreed → posted → measured."""
+        target_id = self.registry.add("telegram", "Канал X", "https://t.me/x_demo", "math", 5000)
+        for status in ("contacted", "agreed", "posted", "measured"):
+            ok, message = self.registry.advance(target_id, status)
+            self.assertTrue(ok, message)
+        self.assertEqual(self.registry.get(target_id).status, "measured")
+
+    def test_target_status_rejects_invalid_jump(self):
+        target_id = self.registry.add("telegram", "Канал Y", "https://t.me/y_demo", "physics", 900)
+        ok, message = self.registry.advance(target_id, "measured")
+        self.assertFalse(ok)
+        self.assertIn("Недопустимый переход", message)
+        self.assertEqual(self.registry.get(target_id).status, "new")
+
+    def test_target_status_rejects_unknown_status(self):
+        target_id = self.registry.add("telegram", "Канал Z", "https://t.me/z_demo")
+        ok, message = self.registry.advance(target_id, "spammed")
+        self.assertFalse(ok)
+        self.assertIn("Неизвестный статус", message)
+
     def test_collect_saves_snapshots(self):
         collector = AudienceCollector(self.config, self.storage, self.registry, http_get=fake_get)
         snapshots = collector.collect()

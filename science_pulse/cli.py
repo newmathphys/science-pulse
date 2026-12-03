@@ -527,6 +527,14 @@ def cmd_growth(args: argparse.Namespace) -> int:
         target_id = registry.add(args.platform, args.name, args.url, args.topic, args.audience, args.notes)
         print(f"Канал #{target_id}: {args.name} ({args.platform})")
         return 0
+    if action == "target-status":
+        # Жизненный цикл канала: new → contacted → agreed → posted → measured.
+        if args.target_id is None or not args.status:
+            print("Нужны --target-id и --status", file=sys.stderr)
+            return 2
+        ok, message = registry.advance(args.target_id, args.status, args.notes or None)
+        print(message, file=sys.stdout if ok else sys.stderr)
+        return 0 if ok else 1
     if action == "report":
         report = registry.report()
         print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else format_report(report))
@@ -534,7 +542,7 @@ def cmd_growth(args: argparse.Namespace) -> int:
     if action == "utm":
         print(utm_url(args.value or "", content=args.post_id or ""))
         return 0
-    print("Действия: plan|targets|target-add|report|utm|collect|dashboard")
+    print("Действия: plan|targets|target-add|target-status|report|utm|collect|dashboard")
     return 1
 
 
@@ -1859,9 +1867,10 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.set_defaults(func=cmd_doctor)
 
     growth = subparsers.add_parser("growth", help="рост аудитории: Threads-формат, UTM, реестр каналов")
-    growth.add_argument("action", nargs="?", default="plan", choices=["plan", "targets", "target-add", "report", "utm", "collect", "dashboard"])
+    growth.add_argument("action", nargs="?", default="plan", choices=["plan", "targets", "target-add", "target-status", "report", "utm", "collect", "dashboard"])
     growth.add_argument("value", nargs="?", default=None, help="URL для utm")
     growth.add_argument("--post-id", default=None)
+    growth.add_argument("--target-id", type=int, default=None, help="id канала для target-status")
     growth.add_argument("--platform", default=None)
     growth.add_argument("--name", default=None)
     growth.add_argument("--url", default=None)
