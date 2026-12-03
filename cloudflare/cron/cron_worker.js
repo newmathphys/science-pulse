@@ -53,6 +53,9 @@ async function runSlot(env) {
     await dispatch(env, "run");
     return;
   }
+  // Вне слотов публикации НЕТ. Сторож тишины раньше будил `run` — отсюда
+  // посты в 03:00 и 23:00 UTC (вне расписания). Теперь он делает только
+  // диагностику: пересборку сайта и сбор метрик, без выпуска поста.
   await checkSilence(env);
 }
 
@@ -87,7 +90,9 @@ async function checkSilence(env) {
   const lastDispatch = Number((kv.find((x) => x.key === "cron_last_dispatch_at") || {}).value || 0);
   const lastOk = (kv.find((x) => x.key === "cron_last_dispatch_ok") || {}).value === "1";
   if (lastDispatch && lastOk && Date.now() - lastDispatch < 2 * 3600000) return;
-  await dispatch(env, "run");
+  // Молчание > 8 ч: проверяем, жив ли конвейер, — но НЕ публикуем вне слота.
+  // `doctor` безопасен: диагностика + пересборка сайта + метрики.
+  await dispatch(env, "doctor");
 }
 
 async function writePulse(env, result, mode) {

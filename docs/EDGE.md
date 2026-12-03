@@ -135,15 +135,19 @@ GitHub Actions fallback (`schedule: 0 6,10,14,18 * * *`) включается т
 
 `wrangler.toml` содержит `[triggers] crons = ["0 * * * *"]`. Worker:
 
-- в UTC-часы `06/10/14/18` вызывает GitHub `workflow_dispatch` с `command=run`;
-- каждый час проверяет тишину: >8 ч без публикации — алерт в
-  `TG_ADMIN_CHAT_ID`, >36 ч — алерт и повторный dispatch;
-- не алертит при `kv.paused=1`; повторный алерт — не чаще раза в 6 часов;
+- в UTC-часы `05/08/11/14/18` (= 08/11/14/17/21 МСК) вызывает GitHub
+  `workflow_dispatch` с `command=run` — **это единственный источник публикаций**;
+- вне слотов публикации нет: при тишине >8 ч сторож вызывает `doctor`
+  (диагностика + пересборка сайта + метрики), а НЕ `run`. Раньше он будил `run`
+  и давал посты вне расписания (03:00 и 23:00 UTC);
+- не алертит при `kv.paused=1`;
 - принимает Telegram-команды `/run`, `/status`, `/pause`, `/resume`
   (при заданном `TG_WEBHOOK_SECRET` проверяет
   `X-Telegram-Bot-Api-Secret-Token`).
 
-GitHub `schedule` остаётся fallback. Двойную публикацию отсекает
+GitHub `schedule` **удалён** из workflow: его таймер задерживался до суток и
+сдвигал слоты (вместо 08:00 прогон приходил в 06:00). Остались `push` и
+`workflow_dispatch`. Двойную публикацию всё равно отсекает
 `publish_min_interval_hours` (по умолчанию 2 часа): второй запуск получает
 `deferred(slot)`.
 
