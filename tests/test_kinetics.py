@@ -30,14 +30,15 @@ class MemoryTests(unittest.TestCase):
 
 
 class KadanovTests(unittest.TestCase):
-    def test_four_slots(self):
-        self.assertEqual(len(KADANOV_BLOCKS), 4)
+    def test_five_slots(self):
+        self.assertEqual(len(KADANOV_BLOCKS), 5)
         self.assertEqual([block["slot"] for block in KADANOV_BLOCKS],
-                         ["09:00", "13:00", "17:00", "21:00"])
+                         ["08:00", "11:00", "14:00", "17:00", "21:00"])
 
     def test_domain_specialisation(self):
-        self.assertEqual(preferred_domain("09:00"), "math")
-        self.assertEqual(preferred_domain("13:00"), "cs")
+        self.assertEqual(preferred_domain("08:00"), "physics")
+        self.assertEqual(preferred_domain("11:00"), "math")
+        self.assertEqual(preferred_domain("14:00"), "cs")
         self.assertEqual(preferred_domain("17:00"), "physics")
         self.assertEqual(preferred_domain("21:00"), "")
 

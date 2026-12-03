@@ -246,7 +246,7 @@ class MixAndRtmpTests(unittest.TestCase):
     def test_radio_status_summary(self):
         status = radio_status([make_post("p1", "1.1")], self.config)
         self.assertEqual(status["episodes"], 1)
-        self.assertEqual(status["slot_seconds"], 21600)
+        self.assertEqual(status["slot_seconds"], 17280)  # 24 ч / 5 слотов
         self.assertIn("§ 1.1", status["now"])
 
 
