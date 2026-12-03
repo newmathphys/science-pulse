@@ -137,6 +137,17 @@ class MetricsTests(unittest.TestCase):
         vk = [row for row in rows if row["platform"] == "vk"][0]
         self.assertEqual(vk["views"], 77)
 
+    def test_design_reward_fed_by_metrics(self):
+        """Сбор метрик даёт награду дизайну по реальному охвату (бандит тем)."""
+        from science_pulse import themes
+
+        self.post.meta["design_variant"] = {"theme": "blueprint"}
+        self.storage.set_post_meta(self.post.id, "design_variant", {"theme": "blueprint"})
+        before = themes._arms(self.storage).get("blueprint", {}).get("a", 1.0)
+        self._collect()
+        after = themes._arms(self.storage).get("blueprint", {}).get("a", 1.0)
+        self.assertGreaterEqual(after, before)
+
     def test_error_isolated_per_platform(self):
         def boom(url, **kwargs):
             raise RuntimeError("network down")

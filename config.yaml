@@ -9,16 +9,19 @@ project:
 # Science Pulse — рабочая конфигурация.
 # Секреты сюда не пишем: они берутся из .env или GitHub Secrets.
 
-schedule: ["09:00", "13:00", "17:00", "21:00"]
+schedule: ["08:00", "11:00", "14:00", "17:00", "21:00"]
 # Защита от двойного запуска (Worker Cron + GitHub schedule): не публиковать
 # два поста чаще, чем раз в N часов. Ручной `publish --force` обходит.
 publish_min_interval_hours: 2
 timezone: "Europe/Moscow"
 
-# 4-уровневый календарь (см. docs/SCHEDULE.md): слот суток → дисциплина.
+# 5-уровневый календарь (см. docs/SCHEDULE.md): слот суток → дисциплина.
+# Пятый слот (08:00) — физика: в очереди physics 34 (много стендов), и она
+# заслуживает второго выхода в сутки. 14:00 остаётся cs (алгоритмы/код).
 schedule_slots:
-  "09:00": math
-  "13:00": cs
+  "08:00": physics
+  "11:00": math
+  "14:00": cs
   "17:00": physics
   "21:00": satellite_lab
 
@@ -53,7 +56,7 @@ signal_engine:
   min_entropy_bits: 1.8
   max_redundancy: 0.92
   p_fa: 0.05
-  guard_hours: 4.0
+  guard_hours: 3.0
   enforce: false
   auto_visual: true
   auto_visual_ratio: 1.8

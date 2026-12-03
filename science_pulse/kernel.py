@@ -57,7 +57,7 @@ class SciencePulseKernel:
         return self._pipeline
 
     def schedule(self) -> List[str]:
-        raw = self.config.raw.get("schedule") or ["09:00", "13:00", "17:00", "21:00"]
+        raw = self.config.raw.get("schedule") or ["08:00", "11:00", "14:00", "17:00", "21:00"]
         return [str(item) for item in raw] or ["09:00"]
 
     def current_slot(self) -> Dict[str, Any]:

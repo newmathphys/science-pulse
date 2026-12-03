@@ -35,7 +35,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "min_entropy_bits": 1.8,
     "max_redundancy": 0.92,
     "p_fa": 0.05,
-    "guard_hours": 4.0,
+    "guard_hours": 3.0,
     "auto_visual": False,
     "auto_visual_ratio": 1.8,
     "kalman": {"alpha": 0.3, "process_noise": 0.01, "measurement_noise": 0.1},

@@ -69,7 +69,7 @@ class KernelStatusTests(KernelTestCase):
     def test_schedule_falls_back_to_defaults(self):
         empty = Config(raw={}, root=Path(self.tmp.name))
         kernel = SciencePulseKernel(empty, self.storage, self.pipeline)
-        self.assertEqual(len(kernel.schedule()), 4)
+        self.assertEqual(len(kernel.schedule()), 5)
 
 
 class KernelCycleTests(KernelTestCase):

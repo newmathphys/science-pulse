@@ -1814,7 +1814,7 @@ class SiteBuilder:
             ""
             if post.status == "published"
             else '<p class="stamp next">Параграф развёрнут полностью и выйдет в ближайшем '
-                 "слоте эфира (09:00 · 13:00 · 17:00 · 21:00 MSK).</p>"
+                 "слоте эфира (08:00 · 11:00 · 14:00 · 17:00 · 21:00 MSK).</p>"
         )
         depth_nav = ""
         depth_html = ""

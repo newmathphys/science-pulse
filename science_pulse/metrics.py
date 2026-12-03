@@ -130,8 +130,59 @@ class MetricsCollector:
             summary["signal_feedback"] = FeedbackControllerUOS(self.storage, self.config).on_metrics(score)
         except Exception as exc:  # pragma: no cover - движок не должен ломать сбор
             LOGGER.warning("Signal feedback метрик: %s", exc)
+        # Награда дизайну по РЕАЛЬНОМУ охвату: бандит тем учится на просмотрах,
+        # а не только на «опубликовалось/нет» (record_engagement был мёртв).
+        try:
+            self._reward_design_engagement(samples)
+        except Exception as exc:  # pragma: no cover
+            LOGGER.warning("Награда дизайну по метрикам: %s", exc)
         LOGGER.info("Метрики: сохранено %s замеров из %s целей", stored, len(targets))
         return summary
+
+    def _reward_design_engagement(self, samples: List["MetricsSample"]) -> int:
+        """Дизайн получает «победу», если его охват выше средней базовой линии.
+
+        Оценка = просмотры + 5·лайки + 8·ответы (та же шкала, что в отчётах).
+        Базовая линия — средний отклик на замер по всей истории метрик.
+        Вызывается из сбора метрик, чтобы бандит тем учился на реальном охвате,
+        а не только на «опубликовалось/нет» (`record_engagement` был мёртв).
+        """
+        from .themes import normalize, record_engagement
+
+        ok = [item for item in samples if item.status == "ok"]
+        if not ok:
+            return 0
+        history = self.storage.metrics_summary() or {}
+        totals = history.get("totals") or {}
+        sample_count = int(totals.get("samples") or 0)
+        if sample_count <= 0:
+            return 0
+        history_score = (
+            int(totals.get("views") or 0)
+            + 5 * int(totals.get("likes") or 0)
+            + 8 * int(totals.get("replies") or 0)
+        )
+        baseline = history_score / sample_count
+        if baseline <= 0:
+            return 0
+        rewarded = 0
+        for item in ok:
+            theme = self._theme_of(item.post_id)
+            if not theme:
+                continue
+            score = item.views + 5 * item.likes + 8 * item.replies
+            if record_engagement(self.storage, normalize(theme), float(score), float(baseline)):
+                rewarded += 1
+        return rewarded
+
+    def _theme_of(self, post_id: str) -> str:
+        post = self.storage.get_post(post_id)
+        if post is None:
+            return ""
+        variant = (post.meta or {}).get("design_variant") or {}
+        if isinstance(variant, dict) and variant.get("theme"):
+            return str(variant["theme"])
+        return str((post.meta or {}).get("style_variant") or "")
 
     # ------------------------------------------------------------------
     # Внутреннее: маршрутизация по площадкам

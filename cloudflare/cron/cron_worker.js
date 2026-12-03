@@ -5,7 +5,7 @@
  * Основной клиент — GitHub App installation token (1 час, без срока годности),
  * PAT остаётся только временным fallback. Каждый dispatch пишет пульс в D1 KV.
  */
-const SLOT_HOURS = [6, 10, 14, 18];
+const SLOT_HOURS = [5, 8, 11, 14, 18];
 const encoder = new TextEncoder();
 
 export default {
