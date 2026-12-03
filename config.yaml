@@ -44,7 +44,7 @@ translate: true
 
 # Светофор автономности (/doctor): ожидаемый темп публикаций.
 doctor:
-  posts_per_day: 4
+  posts_per_day: 5
 
 # Радар мировых новостей (/trending): Hacker News + GitHub + Reddit.
 # auto_enqueue_min_likes: при harvest самому добавлять хиты с таким числом лайков (0 = выкл).
