@@ -158,6 +158,11 @@ def build_post_proof(post: Post, prev_merkle: str = "0" * 64) -> Dict[str, Any]:
     from .challenge import build_challenge
 
     parts = [part for part in (_codata_line(post), _formula_line(post)) if part]
+    # Лабораторный стенд: число из реального прогона движка — самое честное
+    # «доказательство», сильнее эвристики точек.
+    measured = str((getattr(post, "meta", {}) or {}).get("measured") or "").strip()
+    if measured:
+        parts.append(f"Прогон стенда: {measured}")
     proof: Dict[str, Any] = {
         "computed_example": "; ".join(parts),
         "code_proof": _code_proof(getattr(post, "code", "") or ""),

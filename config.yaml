@@ -286,6 +286,11 @@ sources:
     # блок по IP, а не по User-Agent. Источник шумит ошибками и не даёт постов.
     enabled: false
     weight: 7
+  lab:
+    # Численные стенды (InSAR, GRACE, LIGO, 3-SAT, 2-opt…) — детерминированы,
+    # без сети и LLM. Наполняют спутниковый/прикладной слот реальными числами.
+    enabled: true
+    weight: 15
   github_raw:
     # Включайте только для проверенных raw-URL: README-списки дают мусорные посты.
     enabled: false

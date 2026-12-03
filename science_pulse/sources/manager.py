@@ -12,6 +12,7 @@ from .curriculum_crawler import CurriculumCrawlerSource
 from .foundation import FoundationSource
 from .github_raw import GitHubRawSource
 from .history_canon import HistoryCanonSource
+from .lab import LabSource
 from .numbers import NumbersSource
 from .oeis import OEISSource
 from .offline import OfflineBunkerSource
@@ -32,6 +33,7 @@ REGISTRY: Dict[str, Type[Source]] = {
     "rosetta": RosettaSource,
     "github_raw": GitHubRawSource,
     "numbers": NumbersSource,
+    "lab": LabSource,
     "offline": OfflineBunkerSource,
 }
 
