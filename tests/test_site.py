@@ -282,6 +282,11 @@ class SiteTests(unittest.TestCase):
         self.assertIn("<details", page)
         index = (dist / "index.html").read_text(encoding="utf-8")
         self.assertIn("flashcards.html", index)
+        # FSRS подключён: у карточек есть запоминаемость R и интервал повторения,
+        # а не плоский список (раньше fsrs_retrievability не вызывался).
+        self.assertIn("R = ", page)
+        self.assertIn("повтор через", page)
+        self.assertIn("интервальное повторение", page.lower())
 
 
 if __name__ == "__main__":

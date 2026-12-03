@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import json
 import logging
+import math
 import re
 import shutil
 from pathlib import Path
@@ -203,6 +204,58 @@ def _e(value: Any) -> str:
 
 def _json_for_script(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False).replace("</", "<\\/")
+
+
+def _published_ts(post: Post) -> float:
+    """Unix-время публикации поста (0.0 — ещё не был опубликован)."""
+    from datetime import datetime, timezone
+
+    stamp = str(getattr(post, "published_at", "") or "").strip()
+    if not stamp:
+        return 0.0
+    try:
+        moment = datetime.fromisoformat(stamp)
+    except ValueError:
+        return 0.0
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.timestamp()
+
+
+def _prereq_distances(post: Post, posts: List[Post]) -> List[float]:
+    """Гиперболические расстояния до опубликованных пререквизитов (для S_eff).
+
+    Связность усиливает след памяти: узел с плотным окружением в графе канона
+    держится дольше изолированного. Если графовых данных нет — пустой список
+    (тогда S_eff = S_base, поведение прежнее).
+    """
+    meta = getattr(post, "meta", {}) or {}
+    prereqs = [str(item) for item in (meta.get("prereq_ids") or []) if str(item).strip()]
+    if not prereqs:
+        return []
+    from .graph import canon_coordinates, hyperbolic_distance
+    from .sources.foundation import CANON, step_of
+
+    by_canon = {
+        str((p.meta or {}).get("canon_id") or (p.meta or {}).get("foundation_id") or ""): p
+        for p in posts
+        if p.status == "published"
+    }
+    nodes = [
+        {"id": item["id"], "domain": item["domain"], "tier": step_of(item["id"])}
+        for item in CANON
+    ]
+    coords = canon_coordinates(nodes)
+    own_id = str(meta.get("canon_id") or meta.get("foundation_id") or "")
+    if own_id not in coords:
+        return []
+    distances: List[float] = []
+    for prereq in prereqs:
+        if prereq in by_canon and prereq in coords:
+            distance = hyperbolic_distance(coords[own_id], coords[prereq])
+            if math.isfinite(distance):
+                distances.append(float(distance))
+    return distances
 
 
 # Маркетинговые эмодзи несовместимы со стилем mokujiro.com: чистим даже старый
@@ -2473,27 +2526,70 @@ renderPlatforms();
         (dist / "90days.html").write_text(self._page("90 дней", content), encoding="utf-8")
 
     def _write_flashcards(self, posts: List[Post], dist: Path) -> None:
-        """Страница карточек-повторений (flashcards): вопрос → ответ."""
-        cards: List[str] = []
+        """Карточки повторения по FSRS: очередь на сегодня, а не плоский список.
+
+        Формулы `sota.py` (`fsrs_retrievability`, `effective_stability`,
+        `review_interval_days`) раньше не использовались. Теперь:
+        * запоминаемость R(t) = (1 + 19/81·t/S)^(−1/2) по времени с публикации;
+        * устойчивость S усиливается связностью узла в графе (S_eff);
+        * интервал повторения Δt = S·ln(1/0.9) — когда карточку пора повторить.
+
+        Карточки, у которых R уже ниже порога (0.9), попадают в блок «Пора
+        повторить» первыми: это и есть настоящая очередь повторений.
+        """
+        from .sota import SOTAKVExtensions
+
+        sota = SOTAKVExtensions(self.storage)
+        target = 0.9
+        queue: List[str] = []
+        later: List[str] = []
+
         for post in posts:
+            meta = post.meta or {}
+            published_ts = _published_ts(post)
+            stability = SOTAKVExtensions.effective_stability(7.0, _prereq_distances(post, posts))
+            interval_days = SOTAKVExtensions.review_interval_days(stability, target)
+            retrievability = (
+                sota.fsrs_retrievability(published_ts, stability) if published_ts else 1.0
+            )
             question = post.hook or f"Что описывает формула {post.formula_plain}?"
             formula = post.formula_latex or post.formula_plain
             formula_html = f"<p><code>{_e(formula)}</code></p>" if formula else ""
-            cards.append(
-                f"""<details class="flash">
+            due = retrievability < target
+            badge = (
+                f'<span class="meta">R = {retrievability:.2f} · пора · повтор через '
+                f'{_e(f"{interval_days:.1f}")} дн.</span>'
+                if due
+                else f'<span class="meta">R = {retrievability:.2f} · '
+                     f'повтор через {_e(f"{interval_days:.1f}")} дн.</span>'
+            )
+            card = f"""<details class="flash"{' open' if due else ''}>
   <summary>{_e(question)}</summary>
   <p><b>{_e(post.title)}</b> <span class="meta">{_e(DOMAIN_LABELS.get(post.domain, post.domain))}</span></p>
   {formula_html}
   <p>{_e(truncate(post.body, 320))}</p>
-  <p><a href="post/{post.id}.html">Полный разбор →</a></p>
+  <p>{badge} · <a href="post/{post.id}.html">Полный разбор →</a></p>
 </details>"""
+            (queue if due else later).append(card)
+
+        body = ""
+        if queue:
+            body += (
+                f'<h2>Пора повторить ({len(queue)})</h2>'
+                '<p class="meta">Запоминаемость R ниже целевой 0.9 — эти разборы '
+                "выветриваются быстрее всего.</p>" + "".join(queue)
             )
+        body += (
+            f"<h2>В запасе ({len(later)})</h2>" + "".join(later)
+            if later else ""
+        )
         content = (
-            '<article><div class="badge">ФЛЕШКАРТЫ</div>'
+            '<article><div class="badge">ТРЕНАЖЁР ПАМЯТИ</div>'
             "<h1>Карточки для повторения</h1>"
-            f'<p class="lead">Вопрос → ответ по {len(posts)} разборам. '
-            "Нажмите на карточку, чтобы увидеть ответ.</p>"
-            + ("".join(cards) if cards else '<p class="empty">Пока нет опубликованных постов.</p>')
+            f'<p class="lead">Интервальное повторение по модели FSRS: {len(posts)} разборов. '
+            "R — вероятность вспомнить сейчас; очередь считается от даты публикации "
+            "и связности узла в графе.</p>"
+            + (body if posts else '<p class="empty">Пока нет опубликованных постов.</p>')
             + '<p><a href="index.html">← ко всем разборам</a></p></article>'
         )
         (dist / "flashcards.html").write_text(self._page("Флешкарты", content), encoding="utf-8")

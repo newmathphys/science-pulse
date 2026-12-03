@@ -465,7 +465,7 @@ Discord, Mastodon и VK **не проверялись**: в среде нет и
 
 | Что | Состояние | Детали |
 |:--|:--|:--|
-| `hawkes_matrix`, `effective_stability` (S_eff), `review_interval_days` (FSRS) | **не используются** | формулы и тесты есть в `sota.py`; пайплайн зовёт только `check_hawkes_ready`/`record_hawkes_fire` (гейт включён, см. ниже) |
+| `hawkes_matrix`, `effective_stability` (S_eff), `review_interval_days` (FSRS) | **подключены** (2026-12-03) | `_write_flashcards` считает запоминаемость R, S_eff по связности графа и интервал повторения; карточки разбиты на «пора повторить» / «в запасе». `hawkes_matrix`/`hawkes_subcritical` — по-прежнему только формулы+тесты |
 | Бандит Томпсона `select_domain_thompson` | **включён** | `selection: thompson` + `bandit.enabled: true`; награда (`sota.reward_domain`) выдаётся после каждой публикации, поэтому бандит обучается, а не «шумит» |
 | Гейт Хоукса `check_hawkes_ready` | **включён** | `hawkes.enabled: true`; отказ гейта — **отложение** (`ok=True`, `deferred=True`), а не сбой: `cli run`/`cli publish` возвращают 0, CI не падает и не шлёт ложный алерт; `--force` гейт обходит |
 | A/B стилей карточки | **выключен** | `abtest.enabled: false` |
