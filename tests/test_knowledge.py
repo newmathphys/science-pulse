@@ -62,6 +62,18 @@ class KnowledgeBaseTests(unittest.TestCase):
         self.assertIn("SCM Knowledge Base", text)
         self.assertIn("документы", text)
 
+    def test_add_decision_and_metric(self):
+        """add_decision/add_metric были мёртвы — теперь пишут и читаются."""
+        decision_id = self.kb.add_decision("D-TEST", "Решение теста", "проверка")
+        self.assertGreater(decision_id, 0)
+        rows = self.kb.list_decisions(limit=5)
+        self.assertEqual(rows[0]["title"], "D-TEST")
+        self.assertEqual(rows[0]["status"], "accepted")
+
+        metric_id = self.kb.add_metric("coverage_pct", 42.5, source="test")
+        self.assertGreater(metric_id, 0)
+        self.assertTrue(self.kb.integrity()["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

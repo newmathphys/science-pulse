@@ -1160,10 +1160,12 @@ def challenge_question(post: Post) -> str:
 
 def challenge_line(challenge: Dict[str, Any]) -> str:
     """Строка для подписи: вопрос без ответа + приглашение в комментарии."""
+    from .text import escape_html, truncate
+
     question = str((challenge or {}).get("question") or "").strip()
     if not question:
         return ""
-    return f"<b>Задача.</b> {question} Ответ — в комментариях."
+    return f"<b>Задача.</b> <i>{escape_html(truncate(question, 220))}</i> Ответ — в комментариях."
 
 
 def challenge_reveal(challenge: Dict[str, Any]) -> str:

@@ -185,10 +185,15 @@ def build_rich_telegram_caption(post: Post, limit: int = 1024, site_url: str = "
     from ..post_modes import shows_challenge
 
     mode = str(meta.get("post_mode") or "pure_knowledge")
-    question = str((challenge or {}).get("question") or "").strip() if isinstance(challenge, dict) else ""
-    if question and shows_challenge(mode):
-        footer_parts.append(f"<b>Задача.</b> <i>{escape_html(truncate(question, 220))}</i>")
-        answer = str((challenge or {}).get("answer") or "").strip() if isinstance(challenge, dict) else ""
+    if isinstance(challenge, dict) and shows_challenge(mode):
+        from ..challenge import challenge_line
+
+        # Единый источник строки задачи (`challenge_line` был мёртв: подпись
+        # собирала её вручную, формат расходился между площадками).
+        line = challenge_line(challenge)
+        if line:
+            footer_parts.append(line)
+        answer = str(challenge.get("answer") or "").strip()
         if answer:
             # Мгновенная самопроверка: ответ спрятан под нативный спойлер Telegram.
             footer_parts.append(

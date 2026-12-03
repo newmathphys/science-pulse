@@ -122,6 +122,25 @@ def cmd_knowledge(args: argparse.Namespace) -> int:
             f"#{row['id']} {row['title']}: {row['decision']}" for row in rows
         ) or "Решений нет.")
         return 0
+    if action == "decision-add":
+        # Запись решения (ADR) в базу знаний: add_decision был мёртв — не было
+        # ни CLI-действия, ни единого вызова, хотя `decisions` обещан в docs.
+        if not (args.title and args.decision):
+            print("Нужны --title и --decision", file=sys.stderr)
+            return 2
+        decision_id = kb.add_decision(
+            args.title, args.decision, args.reason or "", args.decision_status or "accepted"
+        )
+        print(f"Решение #{decision_id}: {args.title} [{args.decision_status or 'accepted'}]")
+        return 0
+    if action == "metric-add":
+        # Числовая метрика базы знаний (add_metric был мёртв).
+        if not args.metric_key or args.metric_value is None:
+            print("Нужны --metric-key и --metric-value", file=sys.stderr)
+            return 2
+        metric_id = kb.add_metric(args.metric_key, args.metric_value, args.source or "")
+        print(f"Метрика #{metric_id}: {args.metric_key} = {args.metric_value}")
+        return 0
     if action == "integrity":
         report = kb.integrity()
         print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else (
@@ -132,7 +151,7 @@ def cmd_knowledge(args: argparse.Namespace) -> int:
         path = kb.export_json(config.data_dir / "knowledge_export.json")
         print(f"Экспорт: {path}")
         return 0
-    print("Действия: index|search|stats|claim|note|decisions|integrity|export")
+    print("Действия: index|search|stats|claim|note|decisions|decision-add|metric-add|integrity|export")
     return 1
 
 
@@ -215,6 +234,16 @@ def cmd_post(args: argparse.Namespace) -> int:
     description = build_full_description(post, site_url=config.site_base_url)
     print(f"Пост: {post.title} [{post.domain}] · {post.status}")
     print(f"Карточка: {card.path}")
+    # Задача выпуска: раньше `challenge_summary` был мёртв — оператор не видел
+    # тип задачи и точный ответ при предпросмотре.
+    try:
+        from .challenge import build_challenge, challenge_summary
+
+        summary = challenge_summary(build_challenge(post))
+        if summary.strip(" []?→"):
+            print(f"\n--- ЗАДАЧА ---\n{summary}")
+    except Exception as exc:  # предпросмотр не должен падать из-за задачи
+        print(f"(задача недоступна: {exc})", file=sys.stderr)
     print(f"\n--- ПОДПИСЬ ({len(caption)} симв.) ---\n{caption}")
     print(f"\n--- ОПИСАНИЕ ({len(description)} симв.) ---\n{description}")
 
@@ -1095,13 +1124,27 @@ def cmd_attach_media(args: argparse.Namespace) -> int:
 
     if args.prepare:
         ok = 0
+        from .media_vault import upload_audiogram
+
         for post in posts:
             path = prepare_audiogram(post, config)
-            if path:
-                print(f"Аудиограмма: {path}")
-                ok += 1
-            else:
+            if not path:
                 print(f"Не удалось собрать аудиограмму: {post.id}", file=sys.stderr)
+                continue
+            print(f"Аудиограмма: {path}")
+            if getattr(args, "upload", False):
+                # `upload_audiogram` был мёртв (не вызывался ниоткуда). Здесь —
+                # явная загрузка именно аудиограммы (звук+спектр), без book-фильма,
+                # с проверкой MP4 (H.264/AAC/yuv420p) перед отправкой в Releases.
+                url = upload_audiogram(post, config)
+                if url:
+                    print(f"Загружено: {url}")
+                    ok += 1
+                else:
+                    print(f"Загрузка не удалась (нет токена или MP4 не прошёл): {post.id}",
+                          file=sys.stderr)
+            else:
+                ok += 1
         return 0 if ok else 1
 
     if args.platform != "threads":
@@ -1747,10 +1790,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     knowledge = subparsers.add_parser("knowledge", help="SCM Knowledge Base: документы, поиск, утверждения")
     knowledge.add_argument("action", nargs="?", default="stats",
-                           choices=["index", "search", "stats", "claim", "note", "decisions", "integrity", "export"])
+                           choices=["index", "search", "stats", "claim", "note", "decisions",
+                                    "decision-add", "metric-add", "integrity", "export"])
     knowledge.add_argument("value", nargs="?", default=None, help="запрос или текст утверждения/заметки")
     knowledge.add_argument("--source", default="")
     knowledge.add_argument("--status", default="UNPROVEN", choices=["PROVEN", "EMPIRIC", "HYPOTHESIS", "REFUTED", "UNPROVEN"])
+    knowledge.add_argument("--title", default=None, help="заголовок решения (decision-add)")
+    knowledge.add_argument("--decision", default=None, help="текст решения (decision-add)")
+    knowledge.add_argument("--reason", default="", help="причина решения (decision-add)")
+    knowledge.add_argument("--decision-status", default="accepted",
+                           choices=["accepted", "proposed", "superseded", "rejected"])
+    knowledge.add_argument("--metric-key", default=None, help="ключ метрики (metric-add)")
+    knowledge.add_argument("--metric-value", type=float, default=None, help="значение метрики (metric-add)")
     knowledge.add_argument("--limit", type=int, default=10)
     knowledge.add_argument("--json", action="store_true")
     knowledge.set_defaults(func=cmd_knowledge)
@@ -2017,6 +2068,8 @@ def build_parser() -> argparse.ArgumentParser:
     attach_media.add_argument("--post-id")
     attach_media.add_argument("--latest", type=int, default=1)
     attach_media.add_argument("--prepare", action="store_true", help="только собрать MP4 до сборки сайта")
+    attach_media.add_argument("--upload", action="store_true",
+                              help="с --prepare: ещё и загрузить аудиограмму в Releases (upload_audiogram)")
     attach_media.add_argument("--force", action="store_true", help="прикрепить повторно")
     attach_media.set_defaults(func=cmd_attach_media)
 

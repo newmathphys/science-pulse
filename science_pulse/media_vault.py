@@ -190,20 +190,30 @@ def upload_video(post: Post, config: Config) -> str:
 
 
 def upload_audiogram(post: Post, config: Config) -> str:
-    """Готовит MP4 и загружает его в GitHub Release. Возвращает public URL."""
+    """Готовит MP4 аудиограммы и загружает его в GitHub Release.
+
+    Отличается от `upload_video` тем, что **не** пытается сначала собрать
+    book-фильм: нужна именно аудиограмма (звук+спектр). Перед загрузкой ролик
+    проверяется `valid_video` (H.264/AAC/yuv420p) — иначе Threads его не примет.
+    """
     path = audiogram_for_post(post, config)
     if not path:
+        return ""
+    if not valid_video(path):
+        LOGGER.warning("audiogram %s не прошёл проверку MP4 — не грузим", post.id)
         return ""
     return upload_file(post, config, path, "audiogram")
 
 
 def upload_post_media(post: Post, config: Config) -> dict[str, str]:
-    """Карточка + аудио + аудиограмма; пустые значения при отсутствии токена."""
+    """Карточка + аудио + видео/аудиограмма; пустые значения без токена."""
     if not _token() or not _repo():
         return {}
     result = {
         "card_url": upload_card(post, config),
         "audio_url": upload_audio(post, config),
+        # `upload_video` сам откатывается на аудиограмму, если book-фильм не прошёл
+        # проверку MP4; отдельный `upload_audiogram` — когда нужен именно звук.
         "audiogram_url": upload_video(post, config),
     }
     return {key: value for key, value in result.items() if value}
