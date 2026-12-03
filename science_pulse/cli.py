@@ -589,9 +589,15 @@ def cmd_metrics(args: argparse.Namespace) -> int:
 
     pipeline = _pipeline(args)
     if args.collect:
+        # CI эфемерен: без pull цели метрик пусты, а без push замеры не доедут до
+        # D1 (дедуп по post_id/platform/collected_at — повторной вставки нет).
+        if pipeline.d1_primary_enabled():
+            pipeline.pull_state()
         collector = MetricsCollector(pipeline.config, pipeline.storage)
         result = collector.collect(limit=args.limit, platforms=args.platform or None)
         _checkpoint(pipeline)
+        if pipeline.d1_primary_enabled():
+            pipeline.push_state()
         if args.json:
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0

@@ -135,6 +135,15 @@ jobs:
       - name: Build site
         run: python -m science_pulse.cli site
 
+      - name: Collect metrics (просмотры площадок)
+        continue-on-error: true
+        if: github.event_name != 'push'
+        env:
+          TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
+          TH_USER_ID: ${{ secrets.TH_USER_ID }}
+          TH_ACCESS_TOKEN: ${{ secrets.TH_ACCESS_TOKEN }}
+        run: python -m science_pulse.cli metrics --collect --limit 50
+
       - name: Heal state drift (INV-2/INV-3, зависший publishing)
         continue-on-error: true
         env:
