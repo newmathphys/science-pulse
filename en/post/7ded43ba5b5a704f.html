@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine learning: gradients instead of rules · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 6.4 · Computer science</p><h1>Machine learning: gradients instead of rules</h1><p class="lead">How does a machine find a pattern if it is not given a formula?</p><div class="formula">\[ \theta\leftarrow\theta-\eta\nabla_\theta L(\theta) \]</div><h2>Code</h2><pre><code>def gradient_step(theta, grad, lr):
+    return theta - lr * grad</code></pre><h2>Lecture</h2><p>Machine learning selects model parameters to minimize the error in the data. Gradient descent updates the parameters in the direction where the loss function decreases faster: θ ← θ − η∇L. For a neural network, gradients are calculated by backpropagation. Quality depends on data,features, regularization and overfitting control. The model does not “understand” the world: it compresses statistical relationships into parameters. Therefore, verifiability, data provenance, and applicability limitations are more important than the most complex architecture. SCM uses ML only as a tool, not as a source of facts.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/7ded43ba5b5a704f.html">read the source in Russian</a>.</p><p><a href="../../post/7ded43ba5b5a704f.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>

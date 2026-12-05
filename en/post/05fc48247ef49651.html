@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>McCulloch and Pitts: the logical neuron · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 4.8 · Computer science</p><h1>McCulloch and Pitts: the logical neuron</h1><p class="lead">How did the formal neuron of 1943 become the ancestor of modern neural networks?</p><div class="formula">\[ y = \sum_i w_i x_i \geqq \theta \]</div><h2>Code</h2><pre><code>def threshold_neuron(xs, ws, theta):
+    return 1 if sum(x * w for x, w in zip(xs, ws)) &gt;= theta else 0</code></pre><h2>Lecture</h2><p>McCulloch and Pitts proposed a model of a neuron that sums inputs with weights and fires if the sum reaches a threshold: y = 1 for Σ w_i x_i ≥ θ, otherwise y = 0. Such a model implements logical AND, OR and NOT and shows that the calculation can be described by a network of simple threshold elements. The idea of ​​a threshold later became part of the perceptron, artificial neural networks, and automata theory. The model also explains fatigue: after triggering, the threshold can be increased and then smoothly decreased - this is the regulation of attention.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/05fc48247ef49651.html">read the source in Russian</a>.</p><p><a href="../../post/05fc48247ef49651.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>

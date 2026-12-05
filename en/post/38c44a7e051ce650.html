@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hash tables: lookup in constant time · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 4.9 · Computer science</p><h1>Hash tables: lookup in constant time</h1><p class="lead">How to find the desired value among millions in one or two steps?</p><div class="formula">\[ h(k)=k\bmod m, \quad \mathbb{E}[T_{\mathrm{search}}]=O(1) \]</div><h2>Code</h2><pre><code>class HashTable:
+    def __init__(self, size=16):
+        self.buckets = [[] for _ in range(size)]
+
+    def put(self, key, value):
+        bucket = self.buckets[hash(key) % len(self.buckets)]
+        bucket.append((key, value))</code></pre><h2>Lecture</h2><p>A hash table stores key-value pairs in an array, and the index is calculated by a hash function: h(k) = k mod m. On average, lookups, insertions, and deletions take O(1) if the hash distributes the keys evenly. Collisions are resolved by chaining or open addressing, and the duty cycle affects performance. Hash tables are the basis of Python dictionaries, database indexes, caches, and sets. Cryptographic hashes additionally require collision resistance and are used to verify the integrity and signature of data.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/38c44a7e051ce650.html">read the source in Russian</a>.</p><p><a href="../../post/38c44a7e051ce650.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>
