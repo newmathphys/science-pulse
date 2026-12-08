@@ -197,3 +197,15 @@ python -m science_pulse.cli edge --json
 python -m unittest tests.test_edge -v
 python -m science_pulse.cli edge --json   # при заданных CF_WORKER_URL/INGEST_SECRET
 ```
+
+## D1 write budget
+
+Free D1 даёт **100 000 rows_written в сутки**. Полный `push_state` всех таблиц
+(особенно append-only `metrics`) быстро съедает лимит.
+
+- `StateSync.push` по умолчанию **не отправляет `metrics`** — это история,
+  она остаётся локально; включается только явно:
+  `edge.push_metrics: true`.
+- `posts/publications/sources/kv/seen` — обязательный минимум для D1-Primary.
+- При 100k лимите D1 пишет ошибки до 00:00 UTC; не делать ручных full-push.
+- Следить: `cron_last_*` в KV и `/doctor` → «Пульс cron».

@@ -125,6 +125,19 @@ class StateTests(unittest.TestCase):
         self.assertEqual(sent, ["posts"])
         self.assertEqual(result.get("aborted"), "posts")
 
+    def test_push_excludes_metrics_by_default(self):
+        self.storage.add_metrics("p1", "telegram", views=10, likes=2, replies=0)
+        tables = []
+
+        def post(url, **kwargs):
+            tables.extend((kwargs.get("json") or {}).get("tables", {}).keys())
+            return FakeResponse(200)
+
+        with patch.dict("os.environ", ENV, clear=False):
+            result = StateSync(self.config, self.storage, http_post=post).push()
+        self.assertTrue(result["ok"])
+        self.assertNotIn("metrics", tables)
+
     def test_acquire_and_release_lock(self):
         calls = []
 

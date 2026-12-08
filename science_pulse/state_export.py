@@ -153,10 +153,15 @@ class StateSync:
     # возникает ни «published без публикации», ни «публикация без поста».
     DEPENDENT_TABLES = ("publications", "metrics")
 
-    def push(self, batch_size: int = 200) -> Dict[str, Any]:
+    def push(self, batch_size: int = 200, include_metrics: Optional[bool] = None) -> Dict[str, Any]:
         if not self.available():
             return {"ok": False, "error": "CF_WORKER_URL/INGEST_SECRET не заданы", "rows": 0, "batches": 0}
         snapshot = self.storage.snapshot()
+        if include_metrics is None:
+            include_metrics = bool((self.config.raw.get("edge") or {}).get("push_metrics", False))
+        if not include_metrics:
+            # metrics — append-only history; ежедневный full-push сжигает D1 rows_written.
+            snapshot.pop("metrics", None)
         headers = {"Authorization": f"Bearer {self.config.ingest_secret}"}
         endpoint = self.endpoint()
         size = max(1, int(batch_size))
