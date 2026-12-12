@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turing: the machine that defined computation · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 5.3 · Computer science</p><h1>Turing: the machine that defined computation</h1><p class="lead">Why does one abstract tape explain what a computer can do and what it fundamentally cannot?</p><div class="formula">\[ M = (Q, \Gamma, b, \Sigma, \delta, q_0, F), \quad \delta: Q \times \Gamma \to Q \times \Gamma \times \{L, R\} \]</div><h2>Code</h2><pre><code>def turing_step(state, tape, head, delta):
+    symbol = tape.get(head, &#x27;blank&#x27;)
+    new_state, write, move = delta[(state, symbol)]
+    tape[head] = write
+    head += 1 if move == &#x27;R&#x27; else -1
+    return new_state, tape, head</code></pre><h2>Lecture</h2><p>Turing formalized the concept of an algorithm in terms of a machine with an infinite tape, a head and a transition table. It turned out that such a simple model is equivalent to any reasonable computing systems. The Church-Turing thesis states that whatever is computable on a Turing machine is computable. From this model grew complexity theory, the intractability of the stopping problem, and the architecture of modern processors. The concepts of P, NP, NP-completeness and limits of algorithms also originate here.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/c78eb87834bbf3e2.html">read the source in Russian</a>.</p><p><a href="../../post/c78eb87834bbf3e2.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>
