@@ -461,6 +461,11 @@ def _mathtext_normalize(expr: str) -> str:
     text = re.sub(r"\\boldsymbol\s*\{([^{}]*)\}", r"\\mathbf{\1}", text)
     text = re.sub(r"\\phantom\s*\{[^{}]*\}", r"\\ ", text)
     text = text.replace(r"\displaystyle", "").replace(r"\colon", ":")
+    # Короткие формы сравнений mathtext не знает — только длинные.
+    # (§ 24.3 падал на `\ge`; формула уходила в Unicode-fallback.)
+    text = re.sub(r"\\ge(?![a-zA-Z])", r"\\geq", text)
+    text = re.sub(r"\\le(?![a-zA-Z])", r"\\leq", text)
+    text = re.sub(r"\\ne(?![a-zA-Z])", r"\\neq", text)
     return text
 
 

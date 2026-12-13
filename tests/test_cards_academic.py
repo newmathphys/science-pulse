@@ -55,6 +55,21 @@ class CanonFormulaRenderTests(unittest.TestCase):
                 broken.append((item["id"], latex[:60], str(exc).splitlines()[-1][:80]))
         self.assertEqual(broken, [], f"формулы без рендера: {broken}")
 
+    def test_short_comparisons_are_translated(self):
+        """mathtext не знает `\\ge`/`\\le`/`\\ne` — короткие формы обязаны заменяться."""
+        from matplotlib.font_manager import FontProperties
+        from matplotlib.mathtext import MathTextParser
+
+        from science_pulse.cards3b1b import _mathtext_normalize
+
+        parser = MathTextParser("path")
+        font = FontProperties(size=12)
+        for latex in (r"\forall S \subseteq L:\ |N(S)| \ge |S|", r"a \le b", r"x \ne y"):
+            normalized = _mathtext_normalize(latex)
+            self.assertNotIn(r"\ge ", normalized)
+            self.assertNotIn(r"\le ", normalized)
+            parser.parse("$" + normalized + "$", dpi=72, prop=font)
+
     def test_logic_connectives_are_translated(self):
         from science_pulse.cards3b1b import _mathtext_normalize
 
