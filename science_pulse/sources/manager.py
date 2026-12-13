@@ -16,6 +16,7 @@ from .lab import LabSource
 from .numbers import NumbersSource
 from .oeis import OEISSource
 from .offline import OfflineBunkerSource
+from .onthisday import OnThisDaySource
 from .rosetta import RosettaSource
 from .stackexchange import StackExchangeSource
 from .wikipedia import WikipediaSource
@@ -34,6 +35,7 @@ REGISTRY: Dict[str, Type[Source]] = {
     "github_raw": GitHubRawSource,
     "numbers": NumbersSource,
     "lab": LabSource,
+    "onthisday": OnThisDaySource,
     "offline": OfflineBunkerSource,
 }
 
