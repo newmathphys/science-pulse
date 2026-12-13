@@ -1438,6 +1438,21 @@ def cmd_quarantine(args: argparse.Namespace) -> int:
     from .standards import StandardsChecker
 
     pipeline = _pipeline(args)
+    if getattr(args, "release", False):
+        # Вернуть ложно забракованные посты в очередь. По умолчанию — только
+        # LaTeX-брак (`cross_modal`): его причина — пробел в словаре, а не
+        # качество контента. Пост-родитель в карантине блокирует всю цепочку.
+        if pipeline.d1_primary_enabled():
+            pipeline.pull_state()
+        released = pipeline.storage.release_rejected(
+            post_ids=args.id or None,
+            reason_contains="" if args.id else (args.reason or "cross_modal"),
+        )
+        if pipeline.d1_primary_enabled() and released:
+            pipeline.push_state()
+        _checkpoint(pipeline)
+        print(f"Возвращено из карантина: {len(released)}" + (f" ({', '.join(released)})" if released else ""))
+        return 0
     posts = StandardsChecker.list_quarantine(pipeline.storage, limit=args.limit)
     if args.json:
         print(json.dumps([{"id": p.id, "title": p.title, "reason": p.meta.get("rejected_reason", "")}
@@ -1865,6 +1880,10 @@ def build_parser() -> argparse.ArgumentParser:
     quarantine = subparsers.add_parser("quarantine", help="посты в карантине (rejected)")
     quarantine.add_argument("--limit", type=int, default=50)
     quarantine.add_argument("--json", action="store_true")
+    quarantine.add_argument("--release", action="store_true",
+                            help="вернуть из карантина в очередь (по умолчанию только cross_modal)")
+    quarantine.add_argument("--reason", default="", help="фильтр причины при --release")
+    quarantine.add_argument("--id", action="append", help="конкретные id при --release")
     quarantine.set_defaults(func=cmd_quarantine)
 
     reject = subparsers.add_parser("reject", help="отправить посты в карантин вручную")

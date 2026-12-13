@@ -488,7 +488,20 @@ async function applyMonotonic(env, table, row) {
   if (table === "posts") {
     const existing = await env.DB.prepare("SELECT * FROM posts WHERE id = ?1").bind(row.id).first();
     if (!existing) return;
-    if ((STATUS_RANK[row.status] || 0) < (STATUS_RANK[existing.status] || 0)) {
+    // Исключение: явный возврат из карантина (rejected → ready). Ранг rejected
+    // выше ready, поэтому без этого монотонность навсегда запирала пост-родитель
+    // в карантине и блокировала линейную цепочку потомков. Разрешаем понижение
+    // ТОЛЬКО когда пост помечен `released_from_quarantine` в meta_json.
+    let released = false;
+    try {
+      const meta = JSON.parse(row.meta_json || "{}");
+      released = meta && meta.released_from_quarantine === true;
+    } catch (_) {
+      released = false;
+    }
+    if (released && existing.status === "rejected" && row.status === "ready") {
+      // оставляем row.status = "ready"
+    } else if ((STATUS_RANK[row.status] || 0) < (STATUS_RANK[existing.status] || 0)) {
       row.status = existing.status;
     }
     for (const column of ["card_file_id", "published_at", "card_path"]) {

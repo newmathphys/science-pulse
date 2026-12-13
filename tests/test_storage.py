@@ -130,6 +130,26 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(self.storage.count(), 0)
         self.assertEqual(self.storage.kv_get("paused", "0"), "0")
 
+    def test_release_rejected_returns_to_ready(self):
+        """Возврат из карантина: rejected → ready + флаг для слияния D1."""
+        post = make_post()
+        self.storage.add_post(post)
+        self.storage.update_post_fields(post.id, {"status": "rejected"})
+        self.storage.set_post_meta(post.id, "rejected_reason", "cross_modal: \\subseteq")
+        released = self.storage.release_rejected(None, reason_contains="cross_modal")
+        self.assertIn(post.id, released)
+        again = self.storage.get_post(post.id)
+        self.assertEqual(again.status, "ready")
+        self.assertIsNone(again.meta.get("rejected_reason"))
+        self.assertTrue(again.meta.get("released_from_quarantine"))
+
+    def test_release_rejected_respects_reason_filter(self):
+        post = make_post()
+        self.storage.add_post(post)
+        self.storage.update_post_fields(post.id, {"status": "rejected"})
+        self.storage.set_post_meta(post.id, "rejected_reason", "content: онлайн-пост без формулы")
+        self.assertEqual(self.storage.release_rejected(reason_contains="cross_modal"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

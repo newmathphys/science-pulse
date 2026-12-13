@@ -102,6 +102,17 @@ class TextTests(unittest.TestCase):
         # Настоящая неизвестная команда по-прежнему ловится (fail-closed).
         self.assertEqual(check_unmapped_latex(r"\foobar{x}"), ["foobar"])
 
+    def test_set_theory_latex_not_flagged(self):
+        """Команды теории множеств/делимости валидны — не блокируют цепочку."""
+        for formula in (
+            r"\forall S \subseteq L", r"A \supseteq B", r"A \subsetneq B",
+            r"\emptyset", r"A \triangle B", r"a \neq b", r"n \nmid m",
+            r"\therefore", r"\because", r"\aleph_0",
+        ):
+            self.assertEqual(check_unmapped_latex(formula), [], formula)
+        self.assertIn("⊆", clean_latex_for_telegram(r"\forall S \subseteq L"))
+        self.assertIn("∅", clean_latex_for_telegram(r"\emptyset"))
+
     def test_truncate_balanced_keeps_brackets(self):
         """Обрезка формулы не оставляет незакрытых скобок (рубеж brackets)."""
         from science_pulse.standards import brackets_balanced

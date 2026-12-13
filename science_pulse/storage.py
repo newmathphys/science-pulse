@@ -470,6 +470,44 @@ class Storage:
                 (file_id, post_id),
             )
 
+    def release_rejected(self, post_ids: List[str] | None = None,
+                         reason_contains: str = "") -> List[str]:
+        """Вернуть посты из карантина (`rejected`) в очередь (`ready`).
+
+        Нужно, когда рубеж качества ложно браковал валидный контент (например
+        `cross_modal` не знал команду `\\subseteq`), и пост-родитель навсегда
+        блокировал линейную цепочку потомков. Без `post_ids` берутся все
+        `rejected`, у которых `rejected_reason` содержит `reason_contains`.
+        """
+        with self.cursor() as connection:
+            if post_ids:
+                rows = connection.execute(
+                    "SELECT id, meta_json FROM posts WHERE status = 'rejected' AND id IN (%s)"
+                    % ",".join("?" for _ in post_ids),
+                    tuple(post_ids),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    "SELECT id, meta_json FROM posts WHERE status = 'rejected'"
+                ).fetchall()
+            released: List[str] = []
+            for row in rows:
+                try:
+                    meta = json.loads(row["meta_json"] or "{}")
+                except (TypeError, ValueError):
+                    meta = {}
+                reason = str(meta.get("rejected_reason") or "")
+                if reason_contains and reason_contains.lower() not in reason.lower():
+                    continue
+                meta.pop("rejected_reason", None)
+                meta["released_from_quarantine"] = True
+                connection.execute(
+                    "UPDATE posts SET status = 'ready', published_at = NULL, meta_json = ? WHERE id = ?",
+                    (json.dumps(meta, ensure_ascii=False), row["id"]),
+                )
+                released.append(str(row["id"]))
+        return released
+
     def requeue_stuck_publishing(self) -> List[str]:
         """Вернуть в `ready` посты, которые «застряли» в `publishing`.
 
