@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A*: shortest path with a heuristic · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 6.6 · Computer science</p><h1>A*: shortest path with a heuristic</h1><p class="lead">Why doesn&#x27;t the navigator go through all the roads, but still find the best route?</p><div class="formula">\[ f(n) = g(n) + h(n), \quad h(n) \leq h^{*}(n) \]</div><h2>Code</h2><pre><code>import heapq
+
+def astar(start, goal, neighbors, h):
+    open_set = [(h(start), 0, start)]
+    best = {start: 0}
+    while open_set:
+        _, g, node = heapq.heappop(open_set)
+        if node == goal:
+            return g
+        for nxt, cost in neighbors(node):
+            new_g = g + cost
+            if new_g &lt; best.get(nxt, float(&#x27;inf&#x27;)):
+                best[nxt] = new_g
+                heapq.heappush(open_set, (new_g + h(nxt), new_g, nxt))
+    return None</code></pre><h2>Lecture</h2><p>A* searches for a path in the graph, evaluating a vertex as f(n) = g(n) + h(n): g is the cost already traversed, h is a valid heuristic to the goal. If h never overestimates the true distance, the algorithm is guaranteed to find the optimal path and does so faster than blind search. Hence - routing in navigators, planning the movement of Mars rovers, searching in games and robotics tasks. A* connects the exact cost of a step with approximate knowledge of the goal; this is what makes it a working bridge between discrete mathematics and engineering.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/c902c74329f26953.html">read the source in Russian</a>.</p><p><a href="../../post/c902c74329f26953.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>

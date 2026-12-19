@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leibniz and Boole: binary code and logic · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 2.2 · Computer science</p><h1>Leibniz and Boole: binary code and logic</h1><p class="lead">How did the idea of ​​counting zeros and ones evolve into processor logic gates?</p><div class="formula">\[ x \in \{0, 1\}, \quad a \land b, \; a \lor b, \; \lnot a \]</div><h2>Code</h2><pre><code>def to_binary(n: int) -&gt; str:
+    # Двоичная запись числа (идея Лейбница, 1679)
+    digits = []
+    while n:
+        digits.append(str(n % 2))
+        n //= 2
+    return &#x27;&#x27;.join(reversed(digits)) or &#x27;0&#x27;
+
+def xor(a: bool, b: bool) -&gt; bool:
+    return (a or b) and not (a and b)</code></pre><h2>Lecture</h2><p>Leibniz noticed that any number can be written with two signs - 0 and 1, and that such a notation makes calculations simple and reliable. A century and a half later, George Boole described logic in algebraic equations: “true” and “false” became 1 and 0, and the operations AND, OR, NOT became addition and multiplication. Boolean algebra at first seemed like a pure abstraction, but in 1937 Claude Shannon showed that relay circuits compute Boolean functions. So logic turned into a circuit: a transistor is a switch, and billions of such switches on a chip perform logical operations, from which processors and memory are assembled.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/eb6fd65239d8bf7b.html">read the source in Russian</a>.</p><p><a href="../../post/eb6fd65239d8bf7b.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>
