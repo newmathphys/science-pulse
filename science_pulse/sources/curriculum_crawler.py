@@ -198,38 +198,44 @@ class CurriculumCrawlerSource(Source):
             http_get=getattr(http, "get_json", None) or getattr(http, "get", None)
         )
 
+    def post_for_topic(self, topic: Dict[str, Any]) -> Post:
+        """Создаёт пост очереди ровно по теме силлабуса (детерминированно).
+
+        Используется и обычной добычей (`fetch`), и самозаживлением разрывов
+        цепочки пререквизитов в `Pipeline.harvest` (D-029) — без дублирования
+        кода konstruирования поста.
+        """
+        post = Post(
+            id=make_id("curriculum", topic["id"]),
+            domain=topic["domain"],
+            title=f"§ {topic['section_num']} {topic['title']}",
+            hook=topic["hook"],
+            body=topic_body(topic),
+            formula_latex=topic["formula_latex"],
+            formula_plain=topic["formula_latex"],
+            source_name=str(topic["source_name"]),
+            source_url=str(topic["source_url"]),
+            tier=self.tier,
+            quality=0.7,
+        )
+        post.meta.update({
+            "section_num": topic["section_num"],
+            "step": topic["step"],
+            "step_title": topic["branch_title"],
+            "complexity_tier": topic["complexity_tier"],
+            "prereq_ids": list(topic["prereq_ids"]),
+            "syllabus_id": topic["id"],
+            "syllabus_branch": topic["branch_id"],
+            "scientist": topic["scientist"],
+            "era": topic["era"],
+            "unlocks_concepts": [],
+        })
+        return post
+
     def fetch(self, limit: int = 2, cycle: int = 0) -> List[Post]:
         """Следующие темы силлабуса → посты очереди (детерминированно)."""
         topics = next_syllabus_topics(max(1, int(limit)), cycle=cycle)
-        posts: List[Post] = []
-        for topic in topics:
-            post = Post(
-                id=make_id("curriculum", topic["id"]),
-                domain=topic["domain"],
-                title=f"§ {topic['section_num']} {topic['title']}",
-                hook=topic["hook"],
-                body=topic_body(topic),
-                formula_latex=topic["formula_latex"],
-                formula_plain=topic["formula_latex"],
-                source_name=str(topic["source_name"]),
-                source_url=str(topic["source_url"]),
-                tier=self.tier,
-                quality=0.7,
-            )
-            post.meta.update({
-                "section_num": topic["section_num"],
-                "step": topic["step"],
-                "step_title": topic["branch_title"],
-                "complexity_tier": topic["complexity_tier"],
-                "prereq_ids": list(topic["prereq_ids"]),
-                "syllabus_id": topic["id"],
-                "syllabus_branch": topic["branch_id"],
-                "scientist": topic["scientist"],
-                "era": topic["era"],
-                "unlocks_concepts": [],
-            })
-            posts.append(post)
-        return posts
+        return [self.post_for_topic(topic) for topic in topics]
 
     def discover(self, depth: int = 1, categories: Optional[Sequence[str]] = None) -> List[Dict[str, Any]]:
         """Кандидаты из «источников источников» (подкатегории Википедии)."""

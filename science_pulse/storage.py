@@ -324,27 +324,40 @@ class Storage:
         fingerprint = fingerprint or post.fingerprint()
         row = post.to_row()
         row["quality"] = post.quality or post.quality_score()
+        # Звенья линейной цепочки силлабуса (meta.prereq_ids) НЕ считаются
+        # «дублями» друг друга: шаблонный текст ветви делает соседей похожими
+        # по simhash/title/body, а потеря звена рвёт всю цепочку публикаций
+        # (инцидент 19.12.2026, § 30.3 и § 34.3 — см. docs/DECISIONS.md D-029).
+        chain_link = bool((post.meta or {}).get("prereq_ids"))
         with self.cursor() as connection:
             existing = connection.execute("SELECT 1 FROM posts WHERE id = ?", (post.id,)).fetchone()
             if existing:
+                LOGGER.warning("Пост %s не добавлен: такой id уже есть", post.id)
                 return False
             if connection.execute("SELECT 1 FROM seen WHERE hash = ?", (fingerprint,)).fetchone():
+                LOGGER.warning("Пост %s не добавлен: идентичный контент уже в seen", post.id)
                 return False
             simhash = simhash64(f"{post.title} {post.body}")
             simhash_hex = f"0x{simhash:016x}"
             title_norm = post.title.lower().strip()
             body_norm = post.body[:400].lower().strip()
-            recent = connection.execute(
-                "SELECT simhash, title_norm, body_norm FROM seen ORDER BY created_at DESC LIMIT 200"
-            ).fetchall()
-            for seen_row in recent:
-                if seen_row["simhash"] and hamming(simhash, _parse_simhash(seen_row["simhash"])) <= 3:
-                    return False
-                if seen_row["title_norm"] and seen_row["body_norm"]:
-                    title_ratio = difflib.SequenceMatcher(None, title_norm, seen_row["title_norm"]).ratio()
-                    body_ratio = difflib.SequenceMatcher(None, body_norm, seen_row["body_norm"]).ratio()
-                    if title_ratio >= 0.55 and body_ratio >= 0.85:
+            if not chain_link:
+                recent = connection.execute(
+                    "SELECT simhash, title_norm, body_norm FROM seen ORDER BY created_at DESC LIMIT 200"
+                ).fetchall()
+                for seen_row in recent:
+                    if seen_row["simhash"] and hamming(simhash, _parse_simhash(seen_row["simhash"])) <= 3:
+                        LOGGER.warning("Пост %s не добавлен: near-duplicate по simhash", post.id)
                         return False
+                    if seen_row["title_norm"] and seen_row["body_norm"]:
+                        title_ratio = difflib.SequenceMatcher(None, title_norm, seen_row["title_norm"]).ratio()
+                        body_ratio = difflib.SequenceMatcher(None, body_norm, seen_row["body_norm"]).ratio()
+                        if title_ratio >= 0.55 and body_ratio >= 0.85:
+                            LOGGER.warning(
+                                "Пост %s не добавлен: near-duplicate по тексту (title=%.2f body=%.2f)",
+                                post.id, title_ratio, body_ratio,
+                            )
+                            return False
             connection.execute(
                 """
                 INSERT INTO posts

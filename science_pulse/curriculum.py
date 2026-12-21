@@ -185,3 +185,33 @@ def format_curriculum(posts: Iterable[Any], limit: int = 10) -> List[Dict[str, A
             "tier": complexity_tier(post),
         })
     return rows
+
+_SECTION_RE = re.compile(r"^\d+\.\d+$")
+
+
+def missing_chain_sections(storage: Any) -> List[str]:
+    """§-номера тем силлабуса, на которые ссылаются пререквизиты существующих
+    постов, но чьих собственных постов нет в базе ни в одном статусе.
+
+    Такой разрыв рвёт линейную цепочку публикаций: все потомки ждут отсутствующий
+    родительский пост навсегда («Все готовые посты ждут родителей», инцидент
+    19.12.2026 — § 30.3 и § 34.3, см. docs/DECISIONS.md D-029). Самозаживляющий
+    harvest использует этот список для восстановления звеньев.
+    """
+    from .syllabus_tree import find_topic
+
+    existing: set = set()
+    referenced: set = set()
+    for post in storage.list_posts(status=None, limit=5000):
+        meta = getattr(post, "meta", {}) or {}
+        section = str(meta.get("section_num") or "").strip()
+        if section:
+            existing.add(section)
+        for prereq in meta.get("prereq_ids") or []:
+            key = str(prereq).strip()
+            if _SECTION_RE.match(key):
+                referenced.add(key)
+    return sorted(
+        section for section in referenced - existing
+        if find_topic(section) is not None
+    )

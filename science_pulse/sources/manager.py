@@ -112,10 +112,21 @@ class SourceManager:
                 self.storage.bump_counter(f"cycle:{name}")
             for post in fetched:
                 if post.domain not in allowed:
+                    # Отброшенный пост НЕ теряется молча: курсор уже сдвинут,
+                    # поэтому тема силлабуса записывается в skipped_curriculum
+                    # и восстанавливается самозаживляющим harvest (D-029).
+                    LOGGER.warning(
+                        "Пост %s отброшен добычей (домен %s не в слоте %s)",
+                        post.id, post.domain, sorted(allowed),
+                    )
+                    if name == "curriculum":
+                        self._record_skipped_topic(post)
                     continue
                 errors = post.validate()
                 if errors:
-                    LOGGER.info("Пост %s отклонён: %s", post.id, "; ".join(errors))
+                    LOGGER.warning("Пост %s отклонён: %s", post.id, "; ".join(errors))
+                    if name == "curriculum":
+                        self._record_skipped_topic(post)
                     continue
                 posts.append(post)
 
@@ -124,6 +135,26 @@ class SourceManager:
 
     def fetch_for_domain(self, domain: str, limit_per_source: int = 2) -> List[Post]:
         return self.fetch(limit_per_source=limit_per_source, domains=[domain])
+
+    def _record_skipped_topic(self, post: Post) -> None:
+        """Записывает §-номер отброшенной темы силлабуса в kv skipped_curriculum.
+
+        Курсор добычи уже сдвинут, поэтому без этой записи тема терялась бы
+        навсегда и рвала линейную цепочку пререквизитов (D-029). Список
+        ограничен и очищается по мере восстановления звеньев в harvest.
+        """
+        section = str((post.meta or {}).get("section_num") or "").strip()
+        if not section:
+            return
+        import json
+
+        try:
+            skipped = json.loads(self.storage.kv_get("skipped_curriculum", "[]") or "[]")
+        except ValueError:
+            skipped = []
+        if section not in skipped:
+            skipped.append(section)
+        self.storage.kv_set("skipped_curriculum", json.dumps(skipped[-50:], ensure_ascii=False))
 
     def status(self) -> List[Dict[str, object]]:
         result: List[Dict[str, object]] = []

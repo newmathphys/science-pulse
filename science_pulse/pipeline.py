@@ -160,6 +160,10 @@ class Pipeline:
             if self.storage.add_post(post):
                 added += 1
 
+        # Самозаживление цепочки: отсутствующие звенья пререквизитов
+        # восстанавливаются напрямую, без доменных фильтров добычи (D-029).
+        added += self._harvest_chain_gaps()
+
         if not posts and self.storage.count("ready") == 0:
             added += self._harvest_offline()
 
@@ -198,6 +202,69 @@ class Pipeline:
             return None, ["такой пост уже есть"]
         self.storage.checkpoint()
         return post, []
+
+    def _harvest_chain_gaps(self) -> int:
+        """Восстанавливает отсутствующие звенья линейной цепочки силлабуса.
+
+        Находит темы, на которые ссылаются пререквизиты существующих постов,
+        а также темы, записанные добычей в kv `skipped_curriculum`, но чьи
+        посты отсутствуют в базе, — создаёт их напрямую (без доменных
+        фильтров добычи) и добавляет в очередь. Инцидент 19.12.2026: потеря
+        § 30.3 «Эффект Доплера» остановила все публикации на 2 дня, потому
+        что все 74 готовых поста ждали отсутствующего родителя (D-029).
+        """
+        import json
+
+        from .curriculum import missing_chain_sections
+        from .syllabus_tree import find_topic
+        from .sources.curriculum_crawler import CurriculumCrawlerSource
+
+        sections = set(missing_chain_sections(self.storage))
+        try:
+            skipped = json.loads(self.storage.kv_get("skipped_curriculum", "[]") or "[]")
+        except ValueError:
+            skipped = []
+        sections.update(str(item).strip() for item in skipped if str(item).strip())
+        if not sections:
+            return 0
+
+        source = CurriculumCrawlerSource(self.config)
+        restored = 0
+        still_skipped: set = set()
+        queue = sorted(sections)
+        processed: set = set()
+        while queue and len(processed) < 500:
+            section = queue.pop(0)
+            if section in processed:
+                continue
+            processed.add(section)
+            topic = find_topic(section)
+            if topic is None:
+                continue
+            post = source.post_for_topic(topic)
+            errors = post.validate()
+            if errors:
+                LOGGER.warning("Звено цепочки %s не восстановлено: %s", section, "; ".join(errors))
+                still_skipped.add(section)
+                continue
+            post.quality = post.quality_score()
+            if self.storage.add_post(post):
+                restored += 1
+                LOGGER.info("Звено цепочки восстановлено: %s", post.title)
+                # Восстановленное звено может само иметь отсутствующего
+                # родителя — транзитивно добираем следующий разрыв цепочки.
+                for nxt in missing_chain_sections(self.storage):
+                    if nxt not in processed:
+                        queue.append(nxt)
+            elif self.storage.get_post(post.id) is not None:
+                # Пост уже есть в базе — из списка пропусков можно убрать.
+                continue
+            else:
+                LOGGER.warning("Звено цепочки %s не добавлено хранилищем", section)
+                still_skipped.add(section)
+        if skipped:
+            self.storage.kv_set("skipped_curriculum", json.dumps(sorted(still_skipped), ensure_ascii=False))
+        return restored
 
     def _harvest_offline(self, domain: str | None = None) -> int:
         source = self.sources.sources.get("offline")
