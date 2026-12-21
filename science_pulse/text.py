@@ -1063,3 +1063,17 @@ def unique_preserve(items: Iterable[str]) -> List[str]:
             seen.add(item)
             result.append(item)
     return result
+
+
+_MATH_RE = re.compile(r"\$\$(.+?)\$\$|\$(.+?)\$", re.DOTALL)
+
+
+def extract_math(text: str) -> List[str]:
+    """Извлекает LaTeX-формулы из ``$...$`` / ``$$...$$`` фрагментов текста.
+
+    Общий хелпер для сырых источников (Wikipedia, arXiv), которые могут
+    нести формулы прямо в тексте (D-031).
+    """
+    found = _MATH_RE.findall(text or "")
+    formulas = [next((group for group in pair if group), "").strip() for pair in found]
+    return [formula for formula in formulas if 5 <= len(formula) <= 160]

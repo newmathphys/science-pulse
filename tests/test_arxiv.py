@@ -1,11 +1,18 @@
-"""Источник arXiv: разбор Atom-фида, фильтры и категории (полностью без сети)."""
+"""Источник arXiv: разбор Atom-фида, фильтры, формулы и канон (без сети).
+
+D-031: пост создаётся только с проверяемой математикой — формулой из
+аннотации ($...$) или узлом канона по фамилии автора; иначе запись
+пропускается, чтобы quality gate не отклонял обречённые посты.
+"""
 import unittest
 
 from science_pulse.sources.arxiv import CATEGORY_MAP, ArxivSource
 from science_pulse.sources.base import SourceError
 
-LONG = ("Достаточно длинная аннотация научной статьи для проверки фильтра "
-        "по длине: не короче ста знаков, иначе запись отсеивается. ") * 2
+LONG = ("Достаточно длинная аннотация научной статьи с формулой $E=mc^2$ "
+        "для проверки фильтра по длине: не короче ста знаков, иначе отсеивается. ") * 2
+LONG_NO_FORMULA = ("Достаточно длинная аннотация научной статьи без формул в тексте, "
+                   "для проверки привязки к канону по фамилии автора. ") * 2
 
 ATOM = f"""<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
@@ -26,8 +33,15 @@ ATOM = f"""<?xml version="1.0" encoding="UTF-8"?>
     <id>http://arxiv.org/abs/2411.00003v1</id>
     <published>2026-11-03T09:00:00Z</published>
     <title>Топологическая защита краевых состояний в решётках</title>
-    <summary>{LONG}</summary>
+    <summary>{LONG_NO_FORMULA}</summary>
     <author><name>В. Сидоров</name></author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2411.00004v1</id>
+    <published>2026-11-02T09:00:00Z</published>
+    <title>О законе всемирного тяготения</title>
+    <summary>{LONG_NO_FORMULA}</summary>
+    <author><name>И. Ньютон</name></author>
   </entry>
 </feed>
 """
@@ -53,9 +67,10 @@ class ArxivSourceTests(unittest.TestCase):
     def test_parses_valid_entries_and_drops_short(self):
         http = StubHttp(ATOM)
         source = ArxivSource(make_config(), http)
-        posts = source.fetch(limit=2)
+        posts = source.fetch(limit=5)
 
-        self.assertEqual(len(posts), 2, "запись с коротким заголовком отсеивается")
+        # Короткая запись отсеивается, запись без формулы и канона — пропускается.
+        self.assertEqual(len(posts), 2)
         first = posts[0]
         self.assertEqual(first.source_name, "arXiv")
         self.assertTrue(first.source_url.startswith("http://arxiv.org/abs/"))
@@ -64,6 +79,24 @@ class ArxivSourceTests(unittest.TestCase):
         self.assertEqual(first.meta["published"], "2026-11-04T10:00:00Z")
         self.assertEqual(first.meta["authors"], ["А. Иванов", "Б. Петров"])
         self.assertGreaterEqual(len(first.body), 100)
+        # Формула из аннотации ($E=mc^2$) прикреплена, пост валиден.
+        self.assertIn("E=mc^2", first.formula_latex)
+        self.assertEqual(first.validate(), [])
+
+    def test_canon_author_attachs_canon_formula(self):
+        """Автор из канона (Ньютон) → формула узла канона, даже без $...$ в тексте."""
+        source = ArxivSource(make_config(), StubHttp(ATOM))
+        posts = source.fetch(limit=5)
+        canon_post = next(p for p in posts if "тяготения" in p.title)
+        self.assertTrue(canon_post.formula_latex)
+        self.assertTrue(canon_post.meta.get("canon_id", "").startswith("newton"))
+        self.assertEqual(canon_post.validate(), [])
+
+    def test_entry_without_formula_and_canon_is_skipped(self):
+        """Запись без формулы и без канона не создаётся (D-031)."""
+        source = ArxivSource(make_config(), StubHttp(ATOM))
+        posts = source.fetch(limit=5)
+        self.assertFalse(any("Сидоров" in str(p.meta.get("authors")) for p in posts))
 
     def test_cycle_selects_domain_and_category(self):
         http = StubHttp(ATOM)

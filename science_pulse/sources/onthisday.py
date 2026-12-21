@@ -9,13 +9,12 @@ LLM), фильтрует научные, и **привязывает к узлу
 """
 from __future__ import annotations
 
-import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
 from ..models import Post, make_id
 from .base import Source, SourceError
-from .history_canon import CANON
+from .history_canon import CANON, canon_by_surname, match_canon
 
 API = "https://ru.wikipedia.org/api/rest_v1/feed/onthisday/events/{month}/{day}"
 API_BIRTHS = "https://ru.wikipedia.org/api/rest_v1/feed/onthisday/births/{month}/{day}"
@@ -35,21 +34,6 @@ def _today() -> tuple[int, int]:
     return now.month, now.day
 
 
-def _canon_by_surname() -> List[tuple[str, Dict[str, Any]]]:
-    """Пары (фамилия учёного из канона, узел) для поиска в тексте события."""
-    pairs: List[tuple[str, Dict[str, Any]]] = []
-    for node in CANON:
-        scientist = str(node.get("scientist") or "").strip()
-        if not scientist:
-            continue
-        # «Исаак Ньютон» → «Ньютон»; в тексте Википедии обычно фамилия.
-        word = re.split(r"[\s(]+", scientist)[-1].strip("«».,")
-        if len(word) < 4:
-            continue
-        pairs.append((word, node))
-    return pairs
-
-
 class OnThisDaySource(Source):
     """«Этот день в науке»: событие дня + формула узла канона."""
 
@@ -59,7 +43,7 @@ class OnThisDaySource(Source):
 
     def fetch(self, limit: int = 2, cycle: int = 0) -> List[Post]:
         month, day = _today()
-        pairs = _canon_by_surname()
+        pairs = canon_by_surname()
         posts: List[Post] = []
         seen_nodes: set[str] = set()
         # Сначала события дня, затем дни рождения учёных канона. Оба эндпоинта —
@@ -82,7 +66,7 @@ class OnThisDaySource(Source):
                 low = text.lower()
                 if key == "events" and not any(marker in low for marker in SCIENCE_MARKERS):
                     continue
-                match = next((node for word, node in pairs if word and word in text), None)
+                match = match_canon(text, pairs)
                 if match is None or match["id"] in seen_nodes:
                     continue
                 seen_nodes.add(match["id"])

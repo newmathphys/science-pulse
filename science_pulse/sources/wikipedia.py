@@ -5,8 +5,9 @@ import re
 from typing import Any, Dict, List, Optional
 
 from ..models import Post, make_id
-from ..text import clean_text, smart_sentence_truncate, truncate
+from ..text import clean_text, extract_math, smart_sentence_truncate, truncate
 from .base import Source, SourceError
+from .history_canon import match_canon
 
 CATEGORY_MAP = {
     "math": "Математика",
@@ -84,26 +85,37 @@ class WikipediaSource(Source):
             if not page_url:
                 page_url = f"https://ru.wikipedia.org/wiki/{title.replace(' ', '_')}"
 
-            formulas = self._extract_math(extract)
+            formulas = extract_math(extract)
+            formula = formulas[0] if formulas else ""
+            canon_node = None
+            if not formula:
+                # Формул в plain-tексте summary обычно нет: пробуем привязку
+                # к узлу канона по названию статьи (D-031).
+                canon_node = match_canon(page_title)
+                if canon_node:
+                    formula = str(
+                        canon_node.get("formula_latex") or canon_node.get("formula_plain") or ""
+                    )
+            if not formula:
+                # Онлайн-пост без проверяемой математики не создаём:
+                # quality gate всё равно бы его отклонил (D-031).
+                continue
             post = Post(
                 id=make_id(self.name, page_title),
                 domain=domain,
                 title=self._translate(page_title),
                 hook=self._translate(description or smart_sentence_truncate(extract, 80, 180)),
                 body=self._translate(extract),
-                formula_latex=formulas[0] if formulas else "",
-                formula_plain=formulas[0] if formulas else "",
+                formula_latex=formula,
+                formula_plain=formula,
                 source_name="Wikipedia (ru)",
                 source_url=page_url,
                 tier=self.tier,
                 meta={"page_id": summary.get("pageid"), "category": category},
             )
+            if canon_node:
+                post.meta["canon_id"] = canon_node["id"]
             post.quality = post.quality_score()
             return post
         return None
 
-    @staticmethod
-    def _extract_math(text: str) -> List[str]:
-        found = re.findall(r"\$\$(.+?)\$\$|\$(.+?)\$", text or "", re.DOTALL)
-        formulas = [next((g for g in pair if g), "").strip() for pair in found]
-        return [f for f in formulas if 5 <= len(f) <= 160]

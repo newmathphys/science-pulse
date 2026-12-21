@@ -5,7 +5,7 @@ from science_pulse.sources.github_raw import GitHubRawSource
 from science_pulse.sources.oeis import OEISSource
 from science_pulse.sources.rosetta import RosettaSource
 from science_pulse.sources.stackexchange import StackExchangeSource
-from science_pulse.sources.wikipedia import WikipediaSource
+from science_pulse.text import extract_math
 
 
 class ParserTests(unittest.TestCase):
@@ -84,8 +84,9 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(parsed["formula"], "E=mc^2")
 
     def test_wikipedia_math(self):
-        formulas = WikipediaSource._extract_math("Text $a^2+b^2=c^2$ and $$\\pi$$")
+        formulas = extract_math("Text $a^2+b^2=c^2$ and $$\\pi$$")
         self.assertTrue(formulas)
+        self.assertEqual(formulas[0], "a^2+b^2=c^2")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List
+import re
+
+from typing import Any, Dict, List, Optional
 
 from ..models import Post, make_id
 from .base import Source
@@ -1891,3 +1893,31 @@ CANON.extend([
         "visual_type": "code_booktabs",
     },
 ])
+
+
+def canon_by_surname() -> List[tuple[str, Dict[str, Any]]]:
+    """Пары (фамилия учёного из канона, узел) для поиска в тексте.
+
+    «Исаак Ньютон» → «Ньютон»; в текстах Википедии/arXiv обычно фамилия.
+    """
+    pairs: List[tuple[str, Dict[str, Any]]] = []
+    for node in CANON:
+        scientist = str(node.get("scientist") or "").strip()
+        if not scientist:
+            continue
+        word = re.split(r"[\s(]+", scientist)[-1].strip("«».,")
+        if len(word) < 4:
+            continue
+        pairs.append((word, node))
+    return pairs
+
+
+def match_canon(text: str, pairs: Optional[List[tuple[str, Dict[str, Any]]]] = None) -> Optional[Dict[str, Any]]:
+    """Первый узел канона, чья фамилия встречается в тексте (иначе None).
+
+    Общий хелпер привязки сырых постов к проверяемой математике канона
+    (D-031): используют onthisday, wikipedia и arxiv.
+    """
+    if pairs is None:
+        pairs = canon_by_surname()
+    return next((node for word, node in pairs if word and word in text), None)
