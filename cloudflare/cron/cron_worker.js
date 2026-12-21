@@ -87,8 +87,23 @@ async function checkSilence(env) {
   const hours = lastMs ? (Date.now() - lastMs) / 3600000 : Infinity;
   if (hours < 8) return;
   const kv = tables.kv || [];
-  const lastDispatch = Number((kv.find((x) => x.key === "cron_last_dispatch_at") || {}).value || 0);
-  const lastOk = (kv.find((x) => x.key === "cron_last_dispatch_ok") || {}).value === "1";
+  const getKv = (key) => (kv.find((x) => x.key === key) || {}).value || "";
+  const lastDispatch = Number(getKv("cron_last_dispatch_at")) || 0;
+  const lastOk = getKv("cron_last_dispatch_ok") === "1";
+  // Алерт владельцу о тишине: публикаций нет > 8 ч (D-030). Не чаще раза
+  // в 6 часов; метка silence_alert_last хранится в D1 KV. Алерт идёт ДО
+  // раннего возврата, чтобы недавний dispatch не гасил уведомление.
+  const lastAlert = Number(getKv("silence_alert_last")) || 0;
+  if (!lastAlert || Date.now() - lastAlert >= 6 * 3600000) {
+    const when = lastMs ? new Date(lastMs).toISOString() : "никогда";
+    const duration = Number.isFinite(hours) ? `${hours.toFixed(1)} ч` : "давно";
+    await alert(env, `🚨 <b>Science Pulse — тишина:</b> публикаций нет ${duration}. Последняя публикация: ${when}. Проверь /doctor.`);
+    if (env.DB) {
+      await env.DB.prepare("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)")
+        .bind("silence_alert_last", String(Date.now()))
+        .run();
+    }
+  }
   if (lastDispatch && lastOk && Date.now() - lastDispatch < 2 * 3600000) return;
   // Молчание > 8 ч: проверяем, жив ли конвейер, — но НЕ публикуем вне слота.
   // `doctor` безопасен: диагностика + пересборка сайта + метрики.

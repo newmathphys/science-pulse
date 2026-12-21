@@ -203,6 +203,30 @@ class Pipeline:
         self.storage.checkpoint()
         return post, []
 
+    def _alert_chain_gaps(self, sections: List[str]) -> None:
+        """Алерт владельцу о разрыве цепочки силлабуса (best-effort, D-030).
+
+        Каждое отсутствующее звено алертится один раз: ключ
+        `alert_gap_<section>` в kv не даёт спамить, если восстановление
+        не удалось и разрыв остаётся в следующих harvest.
+        """
+        fresh = [
+            section for section in sections
+            if self.storage.kv_get(f"alert_gap_{section}", "") != "1"
+        ]
+        if not fresh:
+            return
+        for section in fresh:
+            self.storage.kv_set(f"alert_gap_{section}", "1")
+        from .alerts import send_admin_alert
+
+        send_admin_alert(
+            self.config,
+            "⚠️ <b>Science Pulse:</b> обнаружен разрыв цепочки силлабуса — "
+            f"отсутствуют посты § {', '.join(fresh)}. "
+            "Звенья восстанавливаются автоматически при добыче.",
+        )
+
     def _harvest_chain_gaps(self) -> int:
         """Восстанавливает отсутствующие звенья линейной цепочки силлабуса.
 
@@ -227,6 +251,10 @@ class Pipeline:
         sections.update(str(item).strip() for item in skipped if str(item).strip())
         if not sections:
             return 0
+
+        # Уведомляем владельца об инциденте (каждое звено — не чаще одного
+        # алерта, ключ alert_gap_<section> в kv; тишину ловит cron-алерт D-030).
+        self._alert_chain_gaps(sorted(sections))
 
         source = CurriculumCrawlerSource(self.config)
         restored = 0
