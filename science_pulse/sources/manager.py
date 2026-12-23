@@ -19,6 +19,7 @@ from .offline import OfflineBunkerSource
 from .onthisday import OnThisDaySource
 from .rosetta import RosettaSource
 from .stackexchange import StackExchangeSource
+from .trend_canon import TrendCanonSource
 from .wikipedia import WikipediaSource
 
 LOGGER = logging.getLogger(__name__)
@@ -28,6 +29,7 @@ REGISTRY: Dict[str, Type[Source]] = {
     "curriculum": CurriculumCrawlerSource,
     "history_canon": HistoryCanonSource,
     "stackexchange": StackExchangeSource,
+    "trend_canon": TrendCanonSource,
     "oeis": OEISSource,
     "wikipedia": WikipediaSource,
     "arxiv": ArxivSource,
