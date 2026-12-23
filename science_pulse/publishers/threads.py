@@ -8,7 +8,7 @@ import requests
 
 from ..config import Config
 from ..models import CardArtifact, Post, PublishResult
-from ..growth import ThreadsGrowthEngine, telegram_url
+from ..growth import ThreadsGrowthEngine
 from ..text import split_text, truncate
 from .base import (
     Publisher,
@@ -60,12 +60,11 @@ class ThreadsPublisher(Publisher):
 
         growth = ThreadsGrowthEngine(self.config)
         if growth.enabled:
-            chunks = growth.chain(
-                post,
-                site_url=context.site_url,
-                tg_url=telegram_url(self.config),
-                limit=max(80, limit - 10),
-            )
+            # D-034 (шаг 3): безусловный автореплай со ссылками убран —
+            # в цепочку больше не попадает второй пост с сайт+Telegram.
+            # Публикуется только основной пост; ссылки досылаются условно
+            # отдельным проходом по метрикам (link_reply.py, replies >= 3).
+            chunks = [growth.first_post(post, limit=max(80, limit - 10))]
         else:
             text = build_short_text(post, limit=limit, site_url=context.site_url, include_link=False)
             mode = rules.audio_mode(self.name)
@@ -253,6 +252,51 @@ class ThreadsPublisher(Publisher):
             external_id=published_id,
             url=f"https://www.threads.net/t/{published_id}",
             meta={"reply_to_id": str(parent_id), "video_url": video_url},
+        )
+
+    def publish_text_reply(self, parent_id: str, text: str) -> PublishResult:
+        """Условный TEXT-ответ в тред (D-034, шаг 3).
+
+        Ссылки на сайт и Telegram досылаются ТОЛЬКО при живом интересе
+        аудитории (replies >= 3 по метрикам), а не под каждым постом.
+        Вызывается проходом link_reply.run_link_reply_pass.
+        """
+        if not self.available():
+            return result_skipped(self.name, "TH_USER_ID/TH_ACCESS_TOKEN не заданы")
+        if not parent_id:
+            return PublishResult(platform=self.name, ok=False, error="нет parent_id для текстового ответа")
+
+        payload: Dict[str, Any] = {
+            "media_type": "TEXT",
+            "text": truncate(text, 500),
+            "reply_to_id": str(parent_id),
+            "access_token": self.token,
+        }
+        creation = self._create_container(payload)
+        if not creation.get("id"):
+            error = str(creation.get("error") or creation)
+            if "expired" in error.lower() or "session has expired" in error.lower():
+                return PublishResult(
+                    platform=self.name, ok=False, skipped=True,
+                    error="Threads token expired",
+                )
+            return PublishResult(platform=self.name, ok=False, error=error[:200])
+
+        ready, wait_error = self._wait_container(creation["id"], attempts=15, pause=2.0, strict=True)
+        if not ready:
+            return PublishResult(
+                platform=self.name, ok=False,
+                error=f"контейнер не готов: {wait_error}"[:200],
+            )
+        published_id = self._publish_container(creation["id"])
+        if not published_id:
+            return PublishResult(platform=self.name, ok=False, error="threads_publish не вернул id")
+        return PublishResult(
+            platform=self.name,
+            ok=True,
+            external_id=published_id,
+            url=f"https://www.threads.net/t/{published_id}",
+            meta={"reply_to_id": str(parent_id)},
         )
 
     def _wait_container(

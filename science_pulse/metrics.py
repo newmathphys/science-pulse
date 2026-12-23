@@ -120,6 +120,14 @@ class MetricsCollector:
             "errors": sum(1 for item in samples if item.status == "error"),
             "samples": [item.as_dict() for item in samples],
         }
+        # D-034 (шаг 3): условная досылка ссылок в Threads-реплаи
+        # (только при replies >= 3). Сбои прохода не ломают сбор метрик.
+        try:
+            from .link_reply import run_link_reply_pass
+
+            summary["link_replies"] = run_link_reply_pass(self.config, self.storage, samples)
+        except Exception as exc:  # pragma: no cover - досылка не ломает метрики
+            LOGGER.warning("Link reply pass: %s", exc)
         try:
             from .signal_engine import FeedbackControllerUOS
 

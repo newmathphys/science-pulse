@@ -84,6 +84,9 @@ class ThreadsLaunchTests(unittest.TestCase):
         self.assertEqual(result.external_id, "post-text")
 
     def test_growth_chain_when_enabled(self):
+        # D-034 (шаг 3): безусловный автореплай со ссылками убран —
+        # при growth.enabled публикуется ТОЛЬКО основной пост без URL.
+        # Ссылки досылаются условно проходом по метрикам (link_reply.py).
         config = Config(raw={"threads": {"user_id": "123"}, "growth": {"threads": {"enabled": True}}})
         publisher = ThreadsPublisher(config)
         calls = []
@@ -101,9 +104,10 @@ class ThreadsLaunchTests(unittest.TestCase):
 
         self.assertTrue(result.ok)
         texts = [call.get("text", "") for call in calls if call.get("text")]
-        self.assertGreaterEqual(len(texts), 2)
+        self.assertEqual(len(texts), 1)
         self.assertNotIn("https://", texts[0])
-        self.assertIn("example.org", texts[1])
+        self.assertNotIn("example.org", texts[0])
+        self.assertNotIn("t.me", texts[0])
 
     def test_video_first_publishes_video_before_card(self):
         config = Config(raw={"threads": {"user_id": "123", "video_first": True}})
