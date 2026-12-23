@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from typing import List
 
 from ..models import Post, make_id
-from ..text import clean_text, extract_math, smart_sentence_truncate, truncate
+from ..text import clean_text, extract_math, smart_sentence_truncate, truncate, trim_truncated_tail
 from .base import Source, SourceError
 from .history_canon import match_canon
 
@@ -47,7 +47,8 @@ class ArxivSource(Source):
         posts: List[Post] = []
         for entry in root.findall(f"{ATOM}entry"):
             title = clean_text((entry.findtext(f"{ATOM}title") or "").replace("\n", " "), max_len=200)
-            summary = clean_text((entry.findtext(f"{ATOM}summary") or "").replace("\n", " "), max_len=900)
+            raw_summary = (entry.findtext(f"{ATOM}summary") or "").replace("\n", " ")
+            summary = clean_text(trim_truncated_tail(raw_summary), max_len=900)
             link = entry.findtext(f"{ATOM}id") or ""
             published = entry.findtext(f"{ATOM}published") or ""
             if len(title) < 8 or len(summary) < 100:

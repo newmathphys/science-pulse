@@ -5,7 +5,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from ..models import Post, make_id
-from ..text import clean_text, extract_math, smart_sentence_truncate, truncate
+from ..text import clean_text, extract_math, smart_sentence_truncate, truncate, trim_truncated_tail
 from .base import Source, SourceError
 from .history_canon import match_canon
 
@@ -75,7 +75,7 @@ class WikipediaSource(Source):
                 continue
             if summary.get("type") == "disambiguation":
                 continue
-            extract = clean_text(summary.get("extract") or "", max_len=900)
+            extract = clean_text(trim_truncated_tail(summary.get("extract") or ""), max_len=900)
             if len(extract) < 140:
                 continue
             description = clean_text(summary.get("description") or "", max_len=160)

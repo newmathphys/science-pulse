@@ -4,6 +4,7 @@ import hashlib
 import html
 import re
 import threading
+import unicodedata
 import time
 from typing import Iterable, List, Sequence, Tuple
 
@@ -272,7 +273,11 @@ def strip_stress_marks(text: str) -> str:
 
 
 def clean_text(value: str, max_len: int | None = None) -> str:
-    text = normalize_whitespace(strip_stress_marks(strip_html(value or "")))
+    text = normalize_whitespace(strip_html(value or ""))
+    # D-033: убрать знаки ударения только у кириллицы (латинская
+    # диакритика сохраняется) и схлопнуть повторённые абзацы.
+    text = strip_cyrillic_stress_marks(text)
+    text = dedup_adjacent_paragraphs(text)
     if max_len and len(text) > max_len:
         cut = text[:max_len]
         for sep in (". ", "! ", "? ", "; ", " "):
@@ -783,6 +788,14 @@ def _brace_content(text: str, start: int) -> tuple[str | None, int]:
     return None, start
 
 
+_WRAPPER_ACCENTS = {
+    "\\hat": "\u0302", "\\widehat": "\u0302", "\\widetilde": "\u0303",
+    "\\dot": "\u0307", "\\ddot": "\u0308",
+    "\\bar": "\u0304", "\\overline": "\u0305", "\\underline": "\u0332",
+    "\\vec": "\u20d7", "\\overrightarrow": "\u20d7",
+}
+
+
 def _latex_to_plain(text: str) -> str:
     result: List[str] = []
     index = 0
@@ -824,7 +837,15 @@ def _latex_to_plain(text: str) -> str:
         if matched_wrapper:
             content, end = _brace_content(text, index + len(matched_wrapper))
             if content is not None:
-                result.append(_latex_to_plain(content))
+                plain_content = _latex_to_plain(content)
+                # D-033: сохранять диакритику обёртки у одиночного символа
+                # (\ddot{x} → ẍ, \dot{x} → ẋ, \hat{a} → â), иначе акцент
+                # терялся и производные по времени выходили как «mx».
+                accent = _WRAPPER_ACCENTS.get(matched_wrapper, "")
+                if accent and len(plain_content) == 1:
+                    result.append(plain_content + accent)
+                else:
+                    result.append(plain_content)
                 index = end
                 continue
         result.append(text[index])
@@ -866,7 +887,7 @@ def _latex_to_plain(text: str) -> str:
     plain = re.sub(r"\\[a-zA-Z]+", "", plain)
     plain = plain.replace("{", "").replace("}", "").replace("$", "")
     plain = plain.replace("⟦", "{").replace("⟧", "}")
-    return plain
+    return unicodedata.normalize("NFC", plain)
 
 
 def clean_latex_for_telegram(text: str) -> str:
@@ -1077,3 +1098,85 @@ def extract_math(text: str) -> List[str]:
     found = _MATH_RE.findall(text or "")
     formulas = [next((group for group in pair if group), "").strip() for pair in found]
     return [formula for formula in formulas if 5 <= len(formula) <= 160]
+
+
+# ----------------------------------------------------------------------
+# Предполётная нормализация внешних текстов (D-033, шаг 2)
+# ----------------------------------------------------------------------
+
+_CYRILLIC_LETTER_RE = re.compile(r"[\u0400-\u04FF]")
+_COMBINING_ACCENTS = ("\u0300", "\u0301", "\u0341")
+
+
+def strip_cyrillic_stress_marks(text: str) -> str:
+    """Убирает комбинирующие знаки ударения только у кириллических букв.
+
+    NFD → удаление акцентов после кириллицы → NFC. Диакритика латиницы
+    (Poincaré, Schrödinger) сохраняется нетронутой.
+    """
+    if not text:
+        return ""
+    decomposed = unicodedata.normalize("NFD", text)
+    out: List[str] = []
+    for ch in decomposed:
+        if ch in _COMBINING_ACCENTS and out and _CYRILLIC_LETTER_RE.match(out[-1]):
+            continue
+        out.append(ch)
+    return unicodedata.normalize("NFC", "".join(out))
+
+
+def _norm_paragraph(par: str) -> str:
+    return " ".join((par or "").split()).lower()
+
+
+def _paragraph_tokens(par: str) -> set:
+    return set(re.findall(r"[\w]+", _norm_paragraph(par)))
+
+
+def dedup_adjacent_paragraphs(text: str, threshold: float = 0.8) -> str:
+    """Схлопывает повторённые соседние абзацы внешних текстов.
+
+    Если следующий абзац целиком дублирует предыдущий после нормализации
+    пробелов и регистра, либо пересекается по токенам не ниже `threshold`,
+    оставляется только один экземпляр.
+    """
+    if not text:
+        return ""
+    result: List[str] = []
+    for par in text.split("\n\n"):
+        if result:
+            prev = result[-1]
+            if _norm_paragraph(par) and _norm_paragraph(par) == _norm_paragraph(prev):
+                continue
+            tok_prev, tok_cur = _paragraph_tokens(prev), _paragraph_tokens(par)
+            if tok_prev and tok_cur:
+                overlap = len(tok_prev & tok_cur) / max(1, min(len(tok_prev), len(tok_cur)))
+                if overlap >= threshold:
+                    continue
+        result.append(par)
+    return "\n\n".join(result)
+
+
+def trim_truncated_tail(text: str) -> str:
+    """Обрезает оборванный финальный хвост внешнего текста на … / ....
+
+    Трогается только финальный хвост; многоточия внутри кода, диапазонов
+    и формул не затрагиваются. Если целой границы предложения перед
+    обрывом нет — текст возвращается без изменений (отправка в карантин
+    — отдельным шагом).
+    """
+    if not text:
+        return ""
+    stripped = text.rstrip()
+    if stripped.endswith("..."):
+        body = stripped[:-3].rstrip()
+    elif stripped.endswith("…"):
+        body = stripped[:-1].rstrip()
+    else:
+        return text
+    boundary = None
+    for match in re.finditer(r"[.!?](?:\s|$)", body):
+        boundary = match
+    if boundary is None:
+        return text
+    return body[: boundary.end()].rstrip()
