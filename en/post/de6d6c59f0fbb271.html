@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feedback control: steering by error · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 4.11 · Computer science</p><h1>Feedback control: steering by error</h1><p class="lead">How does a thermostat maintain temperature without knowing the future?</p><div class="formula">\[ e=r-y, \quad u=K_p e+K_i\int e\,dt+K_d\frac{de}{dt} \]</div><h2>Code</h2><pre><code>def pid(error, integral, derivative, kp, ki, kd):
+    return kp * error + ki * integral + kd * derivative</code></pre><h2>Lecture</h2><p>The control system compares the desired and actual state: e = r − y. The controller generates a control action from the error, for example u = K·e. Negative feedback reduces deviation, but can cause oscillation and instability when the delay or gain is large. The PID controller combines proportional, integral and differential parts. Feedback works in thermostats, autopilots, robots, biological systems and economics. It is a bridge between mathematics, engineering and cybernetics.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/de6d6c59f0fbb271.html">read the source in Russian</a>.</p><p><a href="../../post/de6d6c59f0fbb271.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dijkstra: shortest paths · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 5.4 · Computer science</p><h1>Dijkstra: shortest paths</h1><p class="lead">How to find the fastest route in a graph of a billion roads in a split second?</p><div class="formula">\[ d(v) = \min_{(u,v) \in E} \left( d(u) + w(u, v) \right) \]</div><h2>Code</h2><pre><code>import heapq
+
+def dijkstra(graph, start):
+    # Кратчайшие пути от start (Дейкстра, 1959)
+    dist = {node: float(&#x27;inf&#x27;) for node in graph}
+    dist[start] = 0
+    queue = [(0, start)]
+    while queue:
+        d, node = heapq.heappop(queue)
+        if d &gt; dist[node]:
+            continue
+        for neighbor, weight in graph[node]:
+            if d + weight &lt; dist[neighbor]:
+                dist[neighbor] = d + weight
+                heapq.heappush(queue, (dist[neighbor], neighbor))
+    return dist</code></pre><h2>Lecture</h2><p>Dijkstra proposed an algorithm for finding the shortest paths from one vertex of a graph to all the others. It uses a greedy strategy: at each step, the closest vertex that has not yet been processed is selected, and its distances are fixed forever. With a binary heap, the algorithm runs in O((V+E)log V). This method has become the basis of navigation: Internet routers, maps, logistics and task planners calculate paths this way. Dijkstra formulated the principle of structured programming and the famous phrase that simplicity is a prerequisite for reliability: complex code is almost impossible to make correct.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/77475162fe6cf262.html">read the source in Russian</a>.</p><p><a href="../../post/77475162fe6cf262.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>

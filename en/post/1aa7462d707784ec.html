@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boolean logic: the algebra of truth · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 2.5 · Computer science</p><h1>Boolean logic: the algebra of truth</h1><p class="lead">How to reduce reasoning to a calculation with two values ​​- true and false?</p><div class="formula">\[ A\land(A\lor B)=A, \quad \neg(A\land B)=\neg A\lor\neg B \]</div><h2>Code</h2><pre><code>def nand(a: bool, b: bool) -&gt; bool:
+    return not (a and b)
+
+def xor(a: bool, b: bool) -&gt; bool:
+    return a != b</code></pre><h2>Lecture</h2><p>Boole replaced reasoning with algebra with variables taking values ​​0 and 1. The operations AND, OR and NOT obey the laws of distributivity and idempotency: A ∧ (A ∨ B) = A. Any logical circuit can be expressed through these operations, and the truth table specifies its behavior completely. Boolean algebra has become the language of digital circuits, processors, databases, and programming languages. It also underlies set theory and formal verification. Truth has become a calculable quantity.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/1aa7462d707784ec.html">read the source in Russian</a>.</p><p><a href="../../post/1aa7462d707784ec.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>
