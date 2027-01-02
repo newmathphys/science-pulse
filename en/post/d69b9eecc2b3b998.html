@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary code: numbers as bits · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 2.4 · Computer science</p><h1>Binary code: numbers as bits</h1><p class="lead">Why does a computer store any data as a sequence of ones and zeros?</p><div class="formula">\[ N=\sum_{i=0}^{n} b_i 2^i, \quad b_i\in\{0,1\} \]</div><h2>Code</h2><pre><code>def to_binary(n: int) -&gt; str:
+    if n == 0:
+        return &#x27;0&#x27;
+    bits = []
+    while n:
+        bits.append(str(n % 2))
+        n //= 2
+    return &#x27;&#x27;.join(reversed(bits))</code></pre><h2>Lecture</h2><p>Leibniz showed that any integer can be written in terms of powers of two: N = Σ b_i 2^i, where each coefficient b_i is equal to 0 or 1. Binary notation ideally fits the two stable states of the transistor, so it has become the physical language of memory and processors. A bit is the smallest unit of information, a byte combines eight bits, and floating point numbers store the order and mantissa with limited precision. Understanding binary representation explains overflow, rounding, and the difference between integer and real arithmetic.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/d69b9eecc2b3b998.html">read the source in Russian</a>.</p><p><a href="../../post/d69b9eecc2b3b998.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>

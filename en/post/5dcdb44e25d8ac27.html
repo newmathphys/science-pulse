@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Number theory: arithmetic of remainders · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 4.4 · Mathematics</p><h1>Number theory: arithmetic of remainders</h1><p class="lead">Why does a power of a number modulo prime p repeat with period p − 1?</p><div class="formula">\[ a^{p-1}=1\ (\mathrm{mod}\ p), \quad a^{\varphi(n)}=1\ (\mathrm{mod}\ n) \]</div><h2>Code</h2><pre><code>def mod_pow(a, e, m):
+    result = 1
+    while e:
+        if e &amp; 1:
+            result = result * a % m
+        a = a * a % m
+        e &gt;&gt;= 1
+    return result</code></pre><h2>Lecture</h2><p>Fermat&#x27;s Little Theorem states: if p is prime and a is not divisible by p, then a^{p−1} ≡ 1 (mod p). It describes the periodicity of multiplication in a residue ring and is the basis of primality testing, cryptography, and hashing. Euler&#x27;s theorem generalizes it to coprime numbers through the function φ(n). The Chinese remainder theorem assembles a solution from several modules, and the Euclidean algorithm finds the inverse element. This remainder arithmetic works in every secure connection and in every digital device.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/5dcdb44e25d8ac27.html">read the source in Russian</a>.</p><p><a href="../../post/5dcdb44e25d8ac27.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph algorithms: shortest paths · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 4.10 · Computer science</p><h1>Graph algorithms: shortest paths</h1><p class="lead">How to find the fastest route on the network without going through all the paths?</p><div class="formula">\[ G=(V,E), \quad \mathrm{reachable}(u,v) \Longleftrightarrow \exists\, u \to v \]</div><h2>Code</h2><pre><code>import heapq
+
+def dijkstra(graph, start):
+    dist = {start: 0}
+    heap = [(0, start)]
+    while heap:
+        d, u = heapq.heappop(heap)
+        for v, w in graph.get(u, []):
+            if d + w &lt; dist.get(v, float(&#x27;inf&#x27;)):
+                dist[v] = d + w
+                heapq.heappush(heap, (dist[v], v))
+    return dist</code></pre><h2>Lecture</h2><p>The graph consists of vertices and edges; Dijkstra&#x27;s algorithm finds the shortest distances from the source by sequentially fixing the nearest raw vertex. With the binary heap the complexity is O((V+E) log V), and for negative weights we use Bellman-Ford. Graph algorithms describe roads, the Internet, social networks, package dependencies, and scheduling schemes. Breadth-first traversal gives the shortest path based on the number of edges, while depth-first traversal gives topological sorting. Finding connected components and spanning trees transforms the chaos of connections into structure.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/1a4aafbbb89cbc73.html">read the source in Russian</a>.</p><p><a href="../../post/1a4aafbbb89cbc73.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>

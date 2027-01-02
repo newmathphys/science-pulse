@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoare: quicksort and divide-and-conquer · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 4.4 · Computer science</p><h1>Hoare: quicksort and divide-and-conquer</h1><p class="lead">How did one idea of ​​“divide and conquer” speed up sorting thousands of times?</p><div class="formula">\[ T(n) = 2T(n/2) + O(n) \Rightarrow T(n) = O(n \log n) \]</div><h2>Code</h2><pre><code>def quicksort(items):
+    # Разделяй и властвуй (Хоар, 1960)
+    if len(items) &lt; 2:
+        return items
+    pivot = items[len(items) // 2]
+    less = [x for x in items if x &lt; pivot]
+    equal = [x for x in items if x == pivot]
+    greater = [x for x in items if x &gt; pivot]
+    return quicksort(less) + equal + quicksort(greater)</code></pre><h2>Lecture</h2><p>Tony Hoar proposed a quicksort algorithm that selects a pivot element and divides the array into two parts: less than the pivot and larger. Each part is sorted in the same way. On average, the algorithm runs in O(n log n) - much faster than a simple search O(n²). The principle of divide and conquer has proven to be universal: it underlies binary search, fast Fourier transform, merge sort, and database search algorithms. It is ideas like these that turn the “go through everything” problem into a “do it in a reasonable time” problem, and therefore sorting is considered one of the fundamental operations of computing.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/93cbd57074766fd6.html">read the source in Russian</a>.</p><p><a href="../../post/93cbd57074766fd6.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>

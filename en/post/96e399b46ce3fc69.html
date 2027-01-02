@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lennard-Jones dynamics and the Lorenz attractor · Science Pulse</title>
+<meta name="description" content="Deterministic science canon: mathematics, physics, computer science.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="alternate" hreflang="ru" href="../../index.html">
+<link rel="alternate" hreflang="en" href="../../en/index.html">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1><a href="../../en/index.html" style="color:inherit">Science Pulse</a></h1>
+  <span>English edition</span><a class="lang-switch" href="../../index.html">RU</a></div>
+  <nav class="tabs">
+    <a href="../../en/index.html">Canon</a>
+    <a href="../../en/syllabus.html">Syllabus</a>
+    <a href="../../en/radio.html">Radio</a>
+    <a href="../../index.html">Русская версия</a>
+  </nav>
+</header>
+<article><a href="../index.html">← canon</a><p class="meta">§ 6.2 · Computer science</p><h1>Lennard-Jones dynamics and the Lorenz attractor</h1><p class="lead">How did two simple nonlinear systems give rise to molecular dynamics and the science of chaos?</p><div class="formula">\[ V(r) = 4\varepsilon\left[\left(\frac{\sigma}{r}\right)^{12} - \left(\frac{\sigma}{r}\right)^{6}\right] \]</div><h2>Code</h2><pre><code>def lennard_jones(r: float, epsilon: float = 1.0, sigma: float = 1.0) -&gt; float:
+    sr6 = (sigma / r) ** 6
+    return 4.0 * epsilon * (sr6 * sr6 - sr6)
+
+def lorenz_step(state, dt, sigma=10.0, rho=28.0, beta=8/3):
+    x, y, z = state
+    return (x + dt * sigma * (y - x),
+            y + dt * (x * (rho - z) - y),
+            z + dt * (x * y - beta * z))</code></pre><h2>Lecture</h2><p>The Lennard-Jones potential V(r) = 4ε[(σ/r)¹² − (σ/r)⁶] describes the attraction and repulsion of neutral atoms: the far part is the van der Waals dispersion attraction, the near part is the Coulomb displacement of electron clouds. There are only two parameters, and molecular dynamics at this potential reproduces phase transitions, crystallization and the behavior of liquids - separate force fields for proteins are built according to the same principles. In 1963, Edward Lorenz, simplifying the model of atmospheric convection, obtained three differential equations whose solutions are never repeated and are sensitive to initial conditions: the strange attractor became a symbol of chaos theory. Both systems are calculated step by step on the computer: RK4 for dynamics, time integration for trajectories, and it is computational science that has turned them into weather forecasting and materials design tools.</p><p class="meta">Machine translation of the Russian original — <a href="../../post/96e399b46ce3fc69.html">read the source in Russian</a>.</p><p><a href="../../post/96e399b46ce3fc69.html">Russian original →</a></p></article>
+<footer>Science Pulse · source-native English edition · no LLM in content. Full lectures in Russian.</footer>
+</div>
+</body>
+</html>
